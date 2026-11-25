@@ -23,6 +23,10 @@ treino = [1, 3, 5, 6, 7, 8, 11, 15, 16, 19, 21, 23, 25, 26, 27, 28, 29]
 validacao = [14, 17, 22, 30]
 teste = [2, 4, 9, 10, 12, 13, 18, 20, 24]
 
+[janelas]
+comprimento = 128
+passo = 64
+
 [contagens]
 experimentos = 61
 amostras_brutas = 1122772

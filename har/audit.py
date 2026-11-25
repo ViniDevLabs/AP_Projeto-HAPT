@@ -28,6 +28,16 @@ class Annotation:
     line_number: int
 
 
+@dataclass(frozen=True)
+class DatasetIndex:
+    version: str
+    classes: dict[int, str]
+    tables: dict
+    partitions: dict[str, list[int]]
+    annotations: dict[tuple[int, int], list[Annotation]]
+    sessions: list[SessionFiles]
+
+
 def _check_count(label: str, actual: int, expected: int) -> None:
     if actual != expected:
         raise HaptError(f"{label}: esperados {expected}, encontrados {actual}.")
@@ -156,6 +166,24 @@ def read_sensor(path: Path) -> NDArray[np.float32]:
     return signal
 
 
+def read_labeled_session(
+    session: SessionFiles, intervals: list[Annotation]
+) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
+    acc, gyro = read_sensor(session.accelerometer), read_sensor(session.gyroscope)
+    experiment, subject = session.experiment_id, session.subject_id
+    if acc.shape != gyro.shape:
+        raise HaptError(
+            f"Número de amostras divergente no experimento {experiment}, pessoa {subject}."
+            f" {session.accelerometer.name} tem {len(acc)} e {session.gyroscope.name} tem {len(gyro)}."
+        )
+    if intervals and intervals[-1].stop_sample > len(acc):
+        raise HaptError(
+            f"Anotação excede os sinais no experimento {experiment}, pessoa {subject},"
+            f" linha {intervals[-1].line_number} de RawData/labels.txt."
+        )
+    return acc, gyro
+
+
 def _plot_session(
     path: Path,
     session: SessionFiles,
@@ -251,11 +279,10 @@ def _write_outputs(
             (staging / name).replace(output / "dados" / name)
 
 
-def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Path) -> dict:
-    root = dataset.root
+def read_dataset_index(root: Path, protocol: Mapping[str, Any]) -> DatasetIndex:
+    """Verifica a correspondência entre sessões, anotações e partições oficiais."""
     counts = protocol["contagens"]
     metadata = protocol["dados"]
-    signals = protocol["sinais"]
     indexes = protocol["anotacoes"]
     readme = (root / "README.txt").read_text(encoding="latin-1")
     version = re.search(r"^Version\s+(\S+)", readme, re.MULTILINE)
@@ -264,7 +291,6 @@ def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Pat
     classes = _read_classes(root)
     tables = _read_official_tables(root, classes, counts)
     partitions = _check_partitions(protocol, tables)
-    split_by_subject = {person: split for split, people in partitions.items() for person in people}
     annotations = read_annotations(root, classes, indexes["origem_indice"], indexes["fim_inclusivo"])
 
     sessions = list_sessions(root)
@@ -276,26 +302,29 @@ def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Pat
             f"Sessões sem anotação: {sorted(session_keys - annotations.keys())}."
             f" Anotações sem sinais: {sorted(annotations.keys() - session_keys)}."
         )
-    if {row.subject_id for row in sessions} != split_by_subject.keys():
+    participants = {person for people in partitions.values() for person in people}
+    if {row.subject_id for row in sessions} != participants:
         raise HaptError("Os participantes de RawData divergem das partições oficiais.")
+    return DatasetIndex(version[1], classes, tables, partitions, annotations, sessions)
 
+
+def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Path) -> dict:
+    root = dataset.root
+    counts = protocol["contagens"]
+    metadata = protocol["dados"]
+    signals = protocol["sinais"]
+    indexes = protocol["anotacoes"]
+    index = read_dataset_index(root, protocol)
+    split_by_subject = {
+        person: split for split, people in index.partitions.items() for person in people
+    }
     manifest = []
     total_samples = 0
     preview = None
-    for session in sessions:
+    for session in index.sessions:
         experiment, subject = session.experiment_id, session.subject_id
-        acc, gyro = read_sensor(session.accelerometer), read_sensor(session.gyroscope)
-        if acc.shape != gyro.shape:
-            raise HaptError(
-                f"Número de amostras divergente no experimento {experiment}, pessoa {subject}."
-                f" {session.accelerometer.name} tem {len(acc)} e {session.gyroscope.name} tem {len(gyro)}."
-            )
-        intervals = annotations[experiment, subject]
-        if intervals[-1].stop_sample > len(acc):
-            raise HaptError(
-                f"Anotação excede os sinais no experimento {experiment}, pessoa {subject},"
-                f" linha {intervals[-1].line_number} de RawData/labels.txt."
-            )
+        intervals = index.annotations[experiment, subject]
+        acc, gyro = read_labeled_session(session, intervals)
         split = split_by_subject[subject]
         total_samples += len(acc)
         manifest.append(
@@ -321,7 +350,7 @@ def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Pat
     summary = {
         "base": {
             "uci_id": metadata["id_uci"],
-            "versao": version[1],
+            "versao": index.version,
             "fonte_oficial": metadata["url"],
             "raiz_entrada": str(root),
             "localizacao": dataset.origin,
@@ -331,12 +360,12 @@ def audit_dataset(dataset: HaptDataset, protocol: Mapping[str, Any], output: Pat
         },
         "sinais": dict(signals),
         "anotacoes": dict(indexes),
-        "classes": classes,
-        "experimentos": len(sessions),
+        "classes": index.classes,
+        "experimentos": len(index.sessions),
         "amostras_brutas": total_samples,
-        "intervalos_anotados": sum(map(len, annotations.values())),
-        "tabular": tables,
-        "participantes_por_particao": {split: len(people) for split, people in partitions.items()},
+        "intervalos_anotados": sum(map(len, index.annotations.values())),
+        "tabular": index.tables,
+        "participantes_por_particao": {split: len(people) for split, people in index.partitions.items()},
     }
-    _write_outputs(output, manifest, partitions, summary, preview, signals)
+    _write_outputs(output, manifest, index.partitions, summary, preview, signals)
     return summary
