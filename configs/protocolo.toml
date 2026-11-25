@@ -1,0 +1,33 @@
+[dados]
+pasta_cache = "data/hapt"
+zip_cache = "data/hapt.zip"
+pasta_vizinha = "../smartphone+based+recognition+of+human+activities+and+postural+transitions"
+zip_vizinho = "../smartphone+based+recognition+of+human+activities+and+postural+transitions.zip"
+url = "https://archive.ics.uci.edu/static/public/341/smartphone%2Bbased%2Brecognition%2Bof%2Bhuman%2Bactivities%2Band%2Bpostural%2Btransitions.zip"
+sha256 = "4ac4ae064227c07045a99551876b54d204837e995e298b6488559e209b3deb09"
+versao = "2.1"
+id_uci = 341
+
+[sinais]
+frequencia_hz = 50
+unidade_acelerometro = "g"
+unidade_giroscopio = "rad/s"
+
+[anotacoes]
+# O README da UCI deixa implícita a origem do índice.
+origem_indice = 1
+fim_inclusivo = true
+
+[particoes]
+treino = [1, 3, 5, 6, 7, 8, 11, 15, 16, 19, 21, 23, 25, 26, 27, 28, 29]
+validacao = [14, 17, 22, 30]
+teste = [2, 4, 9, 10, 12, 13, 18, 20, 24]
+
+[contagens]
+experimentos = 61
+amostras_brutas = 1122772
+anotacoes = 1214
+atributos_tabulares = 561
+registros_desenvolvimento = 7767
+registros_teste = 3162
+registros_seis_atividades = 10411
