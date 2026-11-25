@@ -43,3 +43,11 @@ taxa_aprendizado = 0.001
 weight_decay = 0.0001
 paciencia = 7
 ganho_minimo_f1_macro = 0.0001
+
+[redes.recorrentes]
+largura_oculta = 64
+
+[redes.transformer]
+d_model = 32
+cabecas = 4
+dim_feedforward = 64

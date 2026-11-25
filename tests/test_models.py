@@ -7,14 +7,21 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from har import train_torch
+from har.data import HaptError
 from har.evaluate import metrics_from_csv, write_predictions
-from har.models import CNN1D
+from har.models import CNN1D, build_network
 from har.windows import ACTIVITY_IDS, PreparedSplit, WindowRow
 
 
 @pytest.mark.parametrize("batch_size", [1, 4])
-def test_cnn1d_produz_seis_logits_e_gradientes(batch_size):
-    model = CNN1D()
+@pytest.mark.parametrize(("name", "architecture", "parameters"), [
+    ("cnn1d", {}, 12070),
+    ("lstm", {"largura_oculta": 64}, 18822),
+    ("gru", {"largura_oculta": 64}, 14214),
+    ("transformer", {"d_model": 32, "cabecas": 4, "dim_feedforward": 64}, 8966),
+])
+def test_rede_produz_seis_logits_e_gradientes(name, architecture, parameters, batch_size):
+    model = build_network(name, 128, architecture)
     windows = torch.randn(batch_size, 128, 6)
     logits = model(windows)
     assert logits.shape == (batch_size, 6)
@@ -22,7 +29,20 @@ def test_cnn1d_produz_seis_logits_e_gradientes(batch_size):
     assert torch.isfinite(logits).all()
     torch.nn.functional.cross_entropy(logits, torch.arange(batch_size)).backward()
     assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all() for parameter in model.parameters())
-    assert sum(parameter.numel() for parameter in model.parameters()) == 12070
+    assert sum(parameter.numel() for parameter in model.parameters()) == parameters
+
+
+def test_transformer_registra_a_posicao_senoidal_como_buffer():
+    architecture = {"d_model": 32, "cabecas": 4, "dim_feedforward": 64}
+    model = build_network("transformer", 128, architecture)
+    positions = dict(model.named_buffers())["positions"]
+    assert positions.shape == (128, 32)
+    assert not positions.requires_grad
+    torch.testing.assert_close(positions[0, 0::2], torch.zeros(16))
+    torch.testing.assert_close(positions[0, 1::2], torch.ones(16))
+    torch.testing.assert_close(positions[1, 0], torch.tensor(1.0).sin())
+    with pytest.raises(HaptError, match="divisível"):
+        build_network("transformer", 128, {**architecture, "cabecas": 3})
 
 
 def test_treino_recarrega_primeiro_checkpoint_apos_paciencia(tmp_path, monkeypatch):
