@@ -1,0 +1,45 @@
+[project]
+name = "hapt-atividades"
+version = "0.1.0"
+description = "Reconhecimento de atividades humanas no HAPT"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "filelock==4.2.4",
+    "joblib==1.6.0",
+    "matplotlib==3.11.2",
+    "numpy==2.5.5",
+    "scikit-learn==1.9.1",
+]
+
+[project.optional-dependencies]
+cpu = ["torch==2.15.0+cpu"]
+cuda = ["torch==2.15.0+cu132"]
+
+[dependency-groups]
+dev = [
+    "notebook==7.6.5",
+    "pytest==9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
