@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from har.audit import audit_dataset
-from har.data import HaptConfig, obtain_dataset, resolve_dataset
+from har.data import HaptConfig, HaptError, obtain_dataset, resolve_dataset
 from har.windows import prepare_windows
 
 
@@ -23,9 +23,11 @@ def main(argv: list[str] | None = None) -> int:
     prepare = commands.add_parser("preparar", help="Gera as janelas e os parâmetros de normalização")
     prepare.add_argument("--saida", type=Path, default=REPO_ROOT / "outputs", help="Diretório de saídas")
     train = commands.add_parser("treinar", help="Treina o modelo e avalia a validação")
-    train.add_argument("--modelo", choices=("rf",), default="rf")
+    train.add_argument("--modelo", choices=("rf", "cnn1d"), default="rf")
     train.add_argument("--variante", choices=("base",), default="base")
     train.add_argument("--semente", type=int, default=42)
+    train.add_argument("--dispositivo", choices=("cpu", "cuda"), help="CPU para RF, CUDA por padrão para CNN 1D")
+    train.add_argument("--referencia-rf", type=Path, help="Diretório da execução RF para comparar com a CNN 1D")
     train.add_argument("--saida", type=Path, default=REPO_ROOT / "outputs", help="Diretório de saídas")
     args = parser.parse_args(argv)
 
@@ -33,9 +35,24 @@ def main(argv: list[str] | None = None) -> int:
         with args.config.open("rb") as file:
             protocol = tomllib.load(file)
         if args.command == "treinar":
-            from har.train import train_random_forest
+            if args.modelo == "rf":
+                from har.train import train_random_forest
 
-            run, metrics = train_random_forest(protocol, args.saida, seed=args.semente)
+                if args.dispositivo == "cuda" or args.referencia_rf is not None:
+                    raise HaptError("O RF usa CPU. --referencia-rf é uma opção da CNN 1D.")
+                run, metrics = train_random_forest(protocol, args.saida, seed=args.semente)
+            else:
+                try:
+                    from har.train_torch import train_cnn1d
+                except ModuleNotFoundError as error:
+                    if error.name != "torch":
+                        raise
+                    raise HaptError("Execute a CNN 1D com uv run --locked --extra cuda ou --extra cpu.") from error
+
+                run, metrics = train_cnn1d(
+                    protocol, args.saida, seed=args.semente, device_name=args.dispositivo or "cuda",
+                    reference_rf=args.referencia_rf,
+                )
             print(
                 f"{args.modelo.upper()} {args.variante} · validação em {metrics['janelas']} janelas"
                 f" · F1 macro {metrics['f1_macro']:.4f} · MCC {metrics['mcc']:.4f}."

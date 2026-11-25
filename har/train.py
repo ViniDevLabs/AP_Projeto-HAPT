@@ -1,6 +1,5 @@
 """Treino da referência Random Forest e validação com participantes reservados."""
 
-import csv
 import json
 import platform
 from collections.abc import Mapping
@@ -13,32 +12,44 @@ import joblib
 import numpy as np
 import sklearn
 from filelock import FileLock
-from numpy.typing import NDArray
 from sklearn.ensemble import RandomForestClassifier
 
 from har.data import HaptError, file_sha256
-from har.evaluate import metrics_from_csv
+from har.evaluate import metrics_from_csv, write_predictions
 from har.features import FEATURE_NAMES, extract_statistics
-from har.windows import PreparedSplit, WindowRow, load_prepared_splits
+from har.windows import eligible_examples, load_prepared_splits
 
 
-def _eligible_examples(
-    split: PreparedSplit, name: str
-) -> tuple[NDArray[np.float64], NDArray[np.int64], list[WindowRow]]:
-    rows = [row for row in split.rows if row.status == "atividade"]
-    if not rows:
-        raise HaptError(f"A partição {name} não tem janelas de atividade elegíveis.")
-    windows = split.windows[[row.row_idx for row in rows]]
-    labels = np.asarray([row.activity_id for row in rows], dtype=np.int64)
-    return extract_statistics(windows), labels, rows
+DEVELOPMENT_SPLITS = ("treino", "validacao")
+
+
+def development_file_hashes(preparation: dict) -> dict[str, str]:
+    return {
+        f"janelas/{split}.{extension}": preparation["arquivos_sha256"][f"janelas/{split}.{extension}"]
+        for split in DEVELOPMENT_SPLITS
+        for extension in ("npz", "csv")
+    }
+
+
+def publish_run(staged: Path, runs: Path, name: str) -> Path:
+    with FileLock(runs / ".execucoes.lock"):
+        run = runs / name
+        revision = 2
+        while run.exists():
+            run = runs / f"{name}_{revision:02d}"
+            revision += 1
+        staged.rename(run)
+    return run
 
 
 def train_random_forest(
     protocol: Mapping[str, Any], output: Path, seed: int = 42
 ) -> tuple[Path, dict]:
-    splits, preparation = load_prepared_splits(output, protocol, ("treino", "validacao"))
-    features_train, y_train, _ = _eligible_examples(splits["treino"], "treino")
-    features_val, y_val, val_rows = _eligible_examples(splits["validacao"], "validacao")
+    splits, preparation = load_prepared_splits(output, protocol, DEVELOPMENT_SPLITS)
+    train_windows, y_train, _ = eligible_examples(splits["treino"], "treino")
+    val_windows, y_val, val_rows = eligible_examples(splits["validacao"], "validacao")
+    features_train = extract_statistics(train_windows)
+    features_val = extract_statistics(val_windows)
     model = RandomForestClassifier(
         n_estimators=200,
         criterion="gini",
@@ -66,25 +77,8 @@ def train_random_forest(
             raise HaptError("A recarga do Random Forest alterou as previsões de validação.")
 
         predictions_path = staged / "validacao_predicoes.csv"
-        with predictions_path.open("w", encoding="utf-8", newline="") as file:
-            writer = csv.writer(file)
-            writer.writerow(
-                ["window_id", "subject_id", "experiment_id", "start_sample", "stop_sample", "y_true", "y_pred"]
-            )
-            for row, truth, predicted in zip(val_rows, y_val, predictions, strict=True):
-                writer.writerow(
-                    [
-                        row.window_id, row.subject_id, row.experiment_id, row.start_sample,
-                        row.stop_sample, int(truth), int(predicted),
-                    ]
-                )
-
+        write_predictions(predictions_path, val_rows, y_val, predictions)
         metrics = metrics_from_csv(predictions_path)
-        used_files = {
-            f"janelas/{split}.{extension}": preparation["arquivos_sha256"][f"janelas/{split}.{extension}"]
-            for split in ("treino", "validacao")
-            for extension in ("npz", "csv")
-        }
         record = {
             "modelo": "rf",
             "variante": "base",
@@ -103,7 +97,7 @@ def train_random_forest(
             "janelas_validacao": len(y_val),
             "tempo_treino_segundos": seconds,
             "protocolo_preparo_sha256": preparation["protocolo_preparo_sha256"],
-            "arquivos_preparo_sha256": used_files,
+            "arquivos_preparo_sha256": development_file_hashes(preparation),
             "modelo_sha256": file_sha256(model_path),
         }
         for file_name, payload in (("config.json", record), ("validacao_metricas.json", metrics)):
@@ -111,12 +105,5 @@ def train_random_forest(
                 json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
             )
 
-        with FileLock(runs / ".execucoes.lock"):
-            name = f"rf_base_seed{seed}"
-            run = runs / name
-            revision = 2
-            while run.exists():
-                run = runs / f"{name}_{revision:02d}"
-                revision += 1
-            staged.rename(run)
+        run = publish_run(staged, runs, f"rf_base_seed{seed}")
     return run, metrics

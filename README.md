@@ -52,3 +52,30 @@ O Random Forest usa 30 atributos de cada janela bruta, com média, desvio-padrã
 Caminhada teve recall de 60,44%. A confusão mais frequente foi prever subida de escadas em 65 janelas anotadas como caminhada. Essa classe merece atenção na comparação com as redes temporais.
 
 A execução inicial grava `modelo.joblib`, `config.json`, `validacao_predicoes.csv` e `validacao_metricas.json` em `outputs/execucoes/rf_base_seed42/`. A recarga confere as predições do modelo salvo e o avaliador calcula as métricas a partir do CSV. Uma repetição da mesma semente cria outro diretório. O comando usa os arquivos preparados de treino e validação. O teste oficial fica reservado para a avaliação final.
+
+## CNN 1D em CUDA
+
+Após preparar as janelas e treinar o Random Forest, execute na raiz do repositório.
+
+```bash
+uv run --locked --extra cuda python -m har.cli treinar --modelo cnn1d --variante base --semente 42 --dispositivo cuda
+uv run --locked --extra cuda pytest -q
+```
+
+A CNN recebe os 128 instantes de acelerômetro e giroscópio, com três eixos por sensor. Cada canal é normalizado pelas estatísticas das janelas elegíveis de treino. As duas convoluções aprendem padrões locais, como variações de aceleração durante uma passada. A média temporal agrega os filtros da janela e a camada final produz seis logits. A rede tem 12.070 parâmetros treináveis.
+
+O treino usa Adam, lote 64, taxa de aprendizado 0,001, `weight_decay` 0,0001 e semente 42. A parada antecipada acompanha o F1 macro de validação por até 40 épocas. Depois da primeira época, um novo checkpoint exige ganho de pelo menos 0,0001 sobre o último checkpoint aceito. Sete épocas consecutivas sem esse ganho encerram o treino.
+
+A execução na RTX 3050 de 6 GB com CUDA 13.2 ajustou a rede em 5.771 janelas. As 13 épocas levaram 5,91 s no total, incluindo as avaliações de validação. O checkpoint da época 6 reproduziu as previsões dessa época após a recarga. Seu F1 macro foi de 0,9533 no treino e 0,9124 na validação. Uma repetição do treino usando apenas os arquivos de treino e validação produziu as mesmas previsões.
+
+| Métrica de validação | Random Forest | CNN 1D | Diferença |
+|---|---:|---:|---:|
+| F1 macro | 0,8788 | 0,9124 | +0,0336 |
+| MCC multiclasse | 0,8687 | 0,8995 | +0,0308 |
+| Acurácia | 88,86% | 91,50% | +2,64 p.p. |
+
+A comparação usa os mesmos 1.365 IDs e rótulos dos participantes 14, 17, 22 e 30. O recall de caminhada subiu de 60,44% para 74,22%. A confusão mais frequente continuou sendo caminhada prevista como subida de escadas, com 58 casos na CNN e 65 no RF. Para a classe em pé, o recall foi de 98,86% no RF e 92,05% na CNN. São resultados da validação com uma semente. O teste oficial fica reservado para os candidatos congelados.
+
+A saída da CNN fica em `outputs/execucoes/cnn1d_base_seed42/`. `config.json` registra hiperparâmetros, ambiente, hashes e a época escolhida. `modelo.pt` guarda os pesos restaurados. `historico.csv` e `curvas.png` mostram as perdas, o F1 macro e o MCC por época. `validacao_predicoes.csv` e `validacao_metricas.json` guardam predições e métricas por classe, com matrizes de confusão. `comparacao_rf.json` registra as duas métricas principais, a acurácia e suas diferenças, recalculadas dos CSVs pareados por ID.
+
+Por padrão, a CNN compara com `rf_base_seed42` para a semente 42. Se usar outra execução compatível do RF, passe seu diretório em `--referencia-rf`. Para reproduzir em CPU, escolha o perfil `--extra cpu` e passe `--dispositivo cpu`.

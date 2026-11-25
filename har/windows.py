@@ -42,6 +42,19 @@ class PreparedSplit:
     rows: list[WindowRow]
 
 
+def eligible_examples(
+    split: PreparedSplit, name: str
+) -> tuple[NDArray[np.float32], NDArray[np.int64], list[WindowRow]]:
+    rows = [row for row in split.rows if row.status == "atividade"]
+    if not rows:
+        raise HaptError(f"A partição {name} não tem janelas de atividade elegíveis.")
+    if any(row.activity_id not in ACTIVITY_IDS for row in rows):
+        raise HaptError(f"A partição {name} contém rótulos inválidos em janelas de atividade.")
+    windows = split.windows[[row.row_idx for row in rows]]
+    labels = np.asarray([row.activity_id for row in rows], dtype=np.int64)
+    return windows, labels, rows
+
+
 def segment_session(
     signal: NDArray[np.float32],
     annotations: Sequence[Annotation],
@@ -263,3 +276,30 @@ def load_prepared_splits(
             for split in splits
         }
     return prepared, summary
+
+
+def load_normalization(
+    output: Path, summary: Mapping[str, Any]
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Lê as estatísticas de treino vinculadas ao manifesto das janelas carregadas."""
+    directory = output / "dados"
+    path = directory / "normalizacao.npz"
+    with FileLock(directory / ".preparo.lock"):
+        expected_hash = summary["arquivos_sha256"][path.name]
+        if not path.is_file() or file_sha256(path) != expected_hash:
+            raise HaptError(f"Normalização ausente ou divergente em {path}. Execute preparar novamente.")
+        with np.load(path, allow_pickle=False) as archive:
+            mean, scale, channels = archive["mean"], archive["scale"], archive["channels"]
+    if (
+        summary["normalizacao"]["particao"] != "treino"
+        or not np.array_equal(channels, CHANNELS)
+        or mean.shape != scale.shape
+        or mean.shape != (len(CHANNELS),)
+        or mean.dtype != np.float64
+        or scale.dtype != np.float64
+        or not np.isfinite(mean).all()
+        or not np.isfinite(scale).all()
+        or not (scale > 0).all()
+    ):
+        raise HaptError("Parâmetros de normalização inválidos. Execute preparar novamente.")
+    return mean, scale

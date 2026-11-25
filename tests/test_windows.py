@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 
 from har.audit import Annotation
-from har.data import HaptError
-from har.windows import fit_normalization, normalize_windows, segment_session
+from har.data import HaptError, file_sha256
+from har.windows import CHANNELS, fit_normalization, load_normalization, normalize_windows, segment_session
 
 
 @pytest.mark.parametrize(("n_samples", "starts"), [(127, []), (128, [0]), (192, [0, 64])])
@@ -55,3 +55,24 @@ def test_normalizacao_preserva_parametros_do_treino_na_validacao():
     np.testing.assert_array_equal(scale, [2, 1, 1, 1, 2, 1])
     np.testing.assert_allclose(result_train.mean(axis=(0, 1)), 0)
     np.testing.assert_allclose(result_validation.mean(axis=(0, 1)), 12 / scale)
+
+
+def test_le_normalizacao_vinculada_ao_manifesto(tmp_path):
+    path = tmp_path / "dados" / "normalizacao.npz"
+    path.parent.mkdir()
+    mean, scale = np.arange(6, dtype=np.float64), np.ones(6)
+    np.savez(path, mean=mean, scale=scale, channels=CHANNELS)
+    summary = {
+        "arquivos_sha256": {path.name: file_sha256(path)},
+        "normalizacao": {"particao": "treino"},
+    }
+    loaded_mean, loaded_scale = load_normalization(tmp_path, summary)
+    np.testing.assert_array_equal(loaded_mean, mean)
+    np.testing.assert_array_equal(loaded_scale, scale)
+
+    np.savez(path, mean=mean, scale=scale, channels=CHANNELS[::-1])
+    with pytest.raises(HaptError, match="divergente"):
+        load_normalization(tmp_path, summary)
+    summary["arquivos_sha256"][path.name] = file_sha256(path)
+    with pytest.raises(HaptError, match="inválidos"):
+        load_normalization(tmp_path, summary)

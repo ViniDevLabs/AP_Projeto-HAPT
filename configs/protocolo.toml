@@ -35,3 +35,11 @@ atributos_tabulares = 561
 registros_desenvolvimento = 7767
 registros_teste = 3162
 registros_seis_atividades = 10411
+
+[redes.treino]
+tamanho_lote = 64
+epocas_maximas = 40
+taxa_aprendizado = 0.001
+weight_decay = 0.0001
+paciencia = 7
+ganho_minimo_f1_macro = 0.0001

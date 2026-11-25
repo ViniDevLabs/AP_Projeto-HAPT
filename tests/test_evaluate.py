@@ -1,7 +1,8 @@
 import numpy as np
 import pytest
 
-from har.evaluate import classification_metrics, metrics_from_csv
+from har.data import HaptError
+from har.evaluate import classification_metrics, compare_validation_predictions, metrics_from_csv
 
 
 def test_classificacao_perfeita_contabiliza_as_seis_classes():
@@ -20,3 +21,22 @@ def test_previsao_constante_regenera_metricas_do_csv(tmp_path):
     assert result["f1_macro"] == pytest.approx(1 / 21)
     assert result["acuracia"] == pytest.approx(1 / 6)
     assert np.sum(result["matriz_confusao"]) == result["janelas"] == 6
+
+
+def test_compara_os_rotulos_e_as_predicoes_por_id(tmp_path):
+    rf, cnn = tmp_path / "rf.csv", tmp_path / "cnn.csv"
+    header = "window_id,y_true,y_pred\n"
+    rf.write_text(header + "a,1,1\nb,2,2\n", encoding="utf-8")
+    cnn.write_text(header + "b,2,1\na,1,1\n", encoding="utf-8")
+    reference, candidate = compare_validation_predictions(rf, cnn)
+    assert reference["acuracia"] == 1
+    assert candidate["acuracia"] == 0.5
+
+    for rows, message in (
+        ("a,1,1\na,1,2\n", "duplicado"),
+        ("a,1,1\nc,2,2\n", "mesmos IDs"),
+        ("a,2,2\nb,1,1\n", "rótulos de validação divergem"),
+    ):
+        cnn.write_text(header + rows, encoding="utf-8")
+        with pytest.raises(HaptError, match=message):
+            compare_validation_predictions(rf, cnn)
