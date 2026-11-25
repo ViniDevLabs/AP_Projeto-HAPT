@@ -76,7 +76,7 @@ def metrics_from_csv(path: Path) -> dict:
     return classification_metrics(truth, predicted)
 
 
-def _predictions_by_id(path: Path) -> dict[str, tuple[int, int]]:
+def predictions_by_id(path: Path) -> dict[str, tuple[int, int]]:
     predictions = {}
     with path.open(encoding="utf-8", newline="") as file:
         for row in csv.DictReader(file):
@@ -89,8 +89,8 @@ def _predictions_by_id(path: Path) -> dict[str, tuple[int, int]]:
 
 def compare_validation_predictions(reference: Path, candidate: Path) -> tuple[dict, dict]:
     """Calcula as duas métricas completas sobre os mesmos IDs e rótulos de validação."""
-    reference_rows = _predictions_by_id(reference)
-    candidate_rows = _predictions_by_id(candidate)
+    reference_rows = predictions_by_id(reference)
+    candidate_rows = predictions_by_id(candidate)
     if reference_rows.keys() != candidate_rows.keys():
         raise HaptError("A referência e o candidato devem prever os mesmos IDs de validação.")
     if any(reference_rows[key][0] != truth for key, (truth, _) in candidate_rows.items()):

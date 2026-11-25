@@ -79,3 +79,41 @@ A comparação usa os mesmos 1.365 IDs e rótulos dos participantes 14, 17, 22 e
 A saída da CNN fica em `outputs/execucoes/cnn1d_base_seed42/`. `config.json` registra hiperparâmetros, ambiente, hashes e a época escolhida. `modelo.pt` guarda os pesos restaurados. `historico.csv` e `curvas.png` mostram as perdas, o F1 macro e o MCC por época. `validacao_predicoes.csv` e `validacao_metricas.json` guardam predições e métricas por classe, com matrizes de confusão. `comparacao_rf.json` registra as duas métricas principais, a acurácia e suas diferenças, recalculadas dos CSVs pareados por ID.
 
 Por padrão, a CNN compara com `rf_base_seed42` para a semente 42. Se usar outra execução compatível do RF, passe seu diretório em `--referencia-rf`. Para reproduzir em CPU, escolha o perfil `--extra cpu` e passe `--dispositivo cpu`.
+
+## LSTM, GRU, Transformer e seleção
+
+Com as referências do RF e da CNN já treinadas, execute na raiz do repositório.
+
+```bash
+for rede in lstm gru transformer; do
+  uv run --locked --extra cuda python -m har.cli treinar --modelo "$rede" --variante base --semente 42 --dispositivo cuda
+done
+uv run --locked --extra cuda python -m har.cli congelar
+uv run --locked --extra cuda pytest -q
+```
+
+A LSTM e a GRU processam a janela em ordem temporal, com estado inicial zerado a cada janela. As duas têm uma camada unidirecional, largura oculta 64 e a mesma cabeça de classificação sobre o último estado oculto. O Transformer projeta cada instante de 6 para 32 dimensões, soma uma posição senoidal fixa e passa a sequência por uma camada de atenção com quatro cabeças. A média dos 128 estados alimenta a cabeça de classificação.
+
+As três redes usaram as 5.771 janelas de treino, o mesmo preparo da CNN, lote 64, Adam e a mesma regra de parada antecipada usada na CNN. Cada execução recarregou o melhor checkpoint e conferiu as predições. A tabela compara as configurações base, com semente 42, nas mesmas 1.365 janelas dos participantes 14, 17, 22 e 30.
+
+| Modelo | F1 macro | MCC | Acurácia | Parâmetros ou árvores | Melhor / última época | Treino (s) | p95 CPU (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Random Forest | 0,8788 | 0,8687 | 88,86% | 200 árvores | — | 0,56 | 7,667 |
+| CNN 1D | 0,9124 | 0,8995 | 91,50% | 12.070 | 6 / 13 | 5,91 | 0,113 |
+| LSTM | 0,9066 | 0,8907 | 90,92% | 18.822 | 9 / 16 | 6,42 | 0,255 |
+| GRU | 0,9275 | 0,9110 | 92,53% | 14.214 | 7 / 14 | 5,52 | 1,647 |
+| Transformer | **0,9477** | **0,9358** | **94,65%** | 8.966 | 22 / 29 | 15,36 | 0,345 |
+
+O Transformer ganhou 0,0689 de F1 macro sobre o RF. Identificou 218 das 225 janelas de caminhada. Seu erro mais frequente foi prever em pé em 33 das 237 janelas anotadas como sentado. A GRU teve o maior recall de caminhada, 98,67%, e confundiu sentado com em pé em 58 janelas.
+
+Os tempos de treino correspondem a CPU para o RF e CUDA na RTX 3050 para as redes. Para o p95, os cinco modelos foram recarregados em CPU no Intel Core i5-12450HX, com uma thread e uma janela por chamada. A medida inclui o preparo da janela bruta e a obtenção da classe. Foram usadas as mesmas 500 janelas da validação por modelo, após 50 chamadas de aquecimento.
+
+A tabela traz a primeira medição. Na repetição, os p95 foram 6,179 ms para o RF, 0,080 ms para a CNN, 0,252 ms para a LSTM, 1,090 ms para a GRU e 0,200 ms para o Transformer. A CNN teve o menor p95 nas duas medições. A ordem do F1 macro resolveu a escolha da demonstração.
+
+`congelar` confere os IDs e rótulos da validação, recalcula as métricas de cada CSV e verifica os hashes do preparo e dos modelos. Escolhe um candidato por família por F1 macro arredondado a três casas, com desempate por MCC em precisão integral, menor p95 em CPU e ordem do identificador. Escolhe a demonstração pela mesma regra entre os cinco candidatos. O **Transformer base com semente 42** foi selecionado para a demonstração.
+
+- `outputs/selecao.json` registra os candidatos, configurações, hashes, métricas, IDs de validação e a contagem esperada de 2.877 janelas no teste oficial.
+- `outputs/validacao_latencia_cpu.csv` guarda os 2.500 tempos individuais.
+- Cada pasta em `outputs/execucoes/` guarda o artefato do modelo e a avaliação usada na seleção. As redes também guardam o histórico e as curvas por época.
+
+Por padrão, a seleção usa os cinco diretórios `*_base_seed42`. Para especificar outros diretórios, passe `--execucao NOME` para cada execução a comparar, incluindo as cinco famílias. Repetir o congelamento com as mesmas entradas verifica e reutiliza a seleção salva. O teste oficial fica reservado para a avaliação dos candidatos congelados.

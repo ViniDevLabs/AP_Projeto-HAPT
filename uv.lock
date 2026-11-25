@@ -379,6 +379,7 @@ dependencies = [
     { name = "matplotlib", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine != 'x86_64' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda') or (sys_platform != 'linux' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda')" },
     { name = "numpy", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine != 'x86_64' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda') or (sys_platform != 'linux' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda')" },
     { name = "scikit-learn", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine != 'x86_64' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda') or (sys_platform != 'linux' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda')" },
+    { name = "threadpoolctl", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or (platform_machine != 'x86_64' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda') or (sys_platform != 'linux' and extra == 'extra-15-hapt-atividades-cpu' and extra == 'extra-15-hapt-atividades-cuda')" },
 ]
 
 [package.optional-dependencies]
@@ -402,6 +403,7 @@ requires-dist = [
     { name = "matplotlib", specifier = "==3.11.2" },
     { name = "numpy", specifier = "==2.5.5" },
     { name = "scikit-learn", specifier = "==1.9.1" },
+    { name = "threadpoolctl", specifier = "==3.8.0" },
     { name = "torch", marker = "extra == 'cpu'", specifier = "==2.15.0+cpu", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "hapt-atividades", extra = "cpu" } },
     { name = "torch", marker = "extra == 'cuda'", specifier = "==2.15.0+cu132", index = "https://download.pytorch.org/whl/cu132", conflict = { package = "hapt-atividades", extra = "cuda" } },
 ]
