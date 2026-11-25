@@ -18,7 +18,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from har.data import HaptError, file_sha256
 from har.evaluate import classification_metrics, compare_validation_predictions, write_predictions
-from har.models import CNN1D
+from har.models import build_network
 from har.train import DEVELOPMENT_SPLITS, development_file_hashes, publish_run
 from har.windows import (
     ACTIVITY_IDS,
@@ -136,7 +136,7 @@ def _reference_predictions(
     return predictions
 
 
-def _save_history(directory: Path, history: list[dict], best_epoch: int) -> None:
+def _save_history(directory: Path, history: list[dict], best_epoch: int, model_name: str) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -148,7 +148,8 @@ def _save_history(directory: Path, history: list[dict], best_epoch: int) -> None
     figure = Figure(figsize=(10, 3.7), layout="constrained")
     FigureCanvasAgg(figure)
     loss, scores = figure.subplots(1, 2, sharex=True)
-    figure.suptitle("CNN 1D · HAPT · Treino e validação")
+    title = "CNN 1D" if model_name == "cnn1d" else model_name.upper()
+    figure.suptitle(f"{title} · HAPT · Treino e validação")
     loss.plot(epochs, [row["perda_treino"] for row in history], label="Treino")
     loss.plot(epochs, [row["perda_validacao"] for row in history], label="Validação")
     loss.set_ylabel("Entropia cruzada média")
@@ -163,8 +164,8 @@ def _save_history(directory: Path, history: list[dict], best_epoch: int) -> None
     figure.savefig(directory / "curvas.png", dpi=150)
 
 
-def train_cnn1d(
-    protocol: Mapping[str, Any], output: Path, seed: int = 42,
+def train_network(
+    protocol: Mapping[str, Any], output: Path, model_name: str, seed: int = 42,
     device_name: str = "cuda", reference_rf: Path | None = None,
 ) -> tuple[Path, dict]:
     device = torch.device(device_name)
@@ -197,11 +198,13 @@ def train_cnn1d(
     shuffle_generator = torch.Generator().manual_seed(seed)
     shuffled = DataLoader(train, shuffle=True, generator=shuffle_generator, **loader_options)
     validation = DataLoader(val, shuffle=False, **loader_options)
-    model = CNN1D().to(device)
+    architecture_key = "recorrentes" if model_name in ("lstm", "gru") else model_name
+    architecture = protocol["redes"].get(architecture_key, {})
+    model = build_network(model_name, train.windows.shape[1], architecture).to(device)
     criterion = nn.CrossEntropyLoss()
 
     runs.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".cnn1d-", dir=runs) as staging:
+    with TemporaryDirectory(prefix=f".{model_name}-", dir=runs) as staging:
         staged = Path(staging) / "execucao"
         staged.mkdir()
         model_path = staged / "modelo.pt"
@@ -213,7 +216,7 @@ def train_cnn1d(
         model.load_state_dict(torch.load(model_path, map_location=device, weights_only=True))
         _, predictions = _evaluate_network(model, validation, criterion, device)
         if not np.array_equal(predictions, best_predictions):
-            raise HaptError("O checkpoint da CNN 1D alterou as previsões de validação após a recarga.")
+            raise HaptError(f"O checkpoint de {model_name} alterou as previsões de validação após a recarga.")
         _, train_predictions = _evaluate_network(
             model, DataLoader(train, shuffle=False, **loader_options), criterion, device
         )
@@ -228,12 +231,12 @@ def train_cnn1d(
             "execucao_rf": reference.parent.name,
             "predicoes_rf_sha256": file_sha256(reference),
             "rf": {key: rf_metrics[key] for key in compared},
-            "cnn1d": {key: metrics[key] for key in compared},
-            "diferenca_cnn1d_menos_rf": {key: metrics[key] - rf_metrics[key] for key in compared},
+            model_name: {key: metrics[key] for key in compared},
+            f"diferenca_{model_name}_menos_rf": {key: metrics[key] - rf_metrics[key] for key in compared},
         }
         stopped_early = len(history) - best_epoch >= params["paciencia"]
         record = {
-            "modelo": "cnn1d",
+            "modelo": model_name,
             "variante": "base",
             "semente": seed,
             "dispositivo": str(device),
@@ -245,6 +248,7 @@ def train_cnn1d(
                 "cuda": torch.version.cuda if device.type == "cuda" else None,
             },
             "parametros": {**params, "otimizador": "Adam", "criterio": "CrossEntropyLoss"},
+            "arquitetura": dict(architecture),
             "parametros_treinaveis": sum(
                 parameter.numel() for parameter in model.parameters() if parameter.requires_grad
             ),
@@ -265,6 +269,13 @@ def train_cnn1d(
             ("config.json", record), ("validacao_metricas.json", metrics), ("comparacao_rf.json", comparison),
         ):
             (staged / name).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        _save_history(staged, history, best_epoch)
-        run = publish_run(staged, runs, f"cnn1d_base_seed{seed}")
+        _save_history(staged, history, best_epoch, model_name)
+        run = publish_run(staged, runs, f"{model_name}_base_seed{seed}")
     return run, metrics
+
+
+def train_cnn1d(
+    protocol: Mapping[str, Any], output: Path, seed: int = 42,
+    device_name: str = "cuda", reference_rf: Path | None = None,
+) -> tuple[Path, dict]:
+    return train_network(protocol, output, "cnn1d", seed, device_name, reference_rf)
