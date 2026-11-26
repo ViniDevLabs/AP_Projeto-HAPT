@@ -5,10 +5,12 @@ import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from os.path import relpath
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 from typing import Any
+from urllib.parse import quote
 
 from filelock import FileLock
 
@@ -32,11 +34,15 @@ def read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(file))
 
 
-def load_report_inputs(output: Path, selection_path: Path) -> ReportInputs:
+def load_report_inputs(
+    output: Path, selection_path: Path, *, test_dir: Path | None = None, replay_dir: Path | None = None,
+) -> ReportInputs:
+    test_dir = test_dir if test_dir is not None else output / "teste"
+    replay_dir = replay_dir if replay_dir is not None else output / "replay"
     raw_selection = selection_path.read_bytes()
     selection = json.loads(raw_selection)
-    test = json.loads((output / "teste" / "resumo.json").read_bytes())
-    replay = json.loads((output / "replay" / "resumo.json").read_bytes())
+    test = json.loads((test_dir / "resumo.json").read_bytes())
+    replay = json.loads((replay_dir / "resumo.json").read_bytes())
     sha256 = hashlib.sha256(raw_selection).hexdigest()
     if test["selecao_sha256"] != sha256 or replay["selecao_sha256"] != sha256:
         raise HaptError("Os resultados do teste e da reprodução precisam corresponder à seleção congelada.")
@@ -55,7 +61,7 @@ def load_report_inputs(output: Path, selection_path: Path) -> ReportInputs:
     ):
         raise HaptError("Os candidatos, participantes ou janelas reportados divergem da seleção.")
 
-    errors = json.loads((output / "teste" / "analise_erros.json").read_bytes())
+    errors = json.loads((test_dir / "analise_erros.json").read_bytes())
     if errors[demo]["exemplo_erro"] != replay["exemplo_erro"]:
         raise HaptError("O caso de erro da reprodução diverge da análise do teste.")
     return ReportInputs(selection, test, replay, errors)
@@ -98,7 +104,9 @@ def _error_description(name: str, analysis: dict) -> str:
     )
 
 
-def _render(inputs: ReportInputs, protocol: Mapping[str, Any], participant_rows: list[dict[str, str]]) -> str:
+def _render(
+    inputs: ReportInputs, protocol: Mapping[str, Any], participant_rows: list[dict[str, str]], repo_link: str,
+) -> str:
     selection, test, replay = inputs.selection, inputs.test, inputs.replay
     by_id = {row["execucao"]: row for row in test["resultados"]}
     best = by_id[test["ranking_teste"][0]]
@@ -167,7 +175,7 @@ As partições são disjuntas por participante. Essa divisão impede que janelas
 
 ## Modelos e métricas
 
-O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU têm uma camada recorrente com 64 unidades e classificam a partir do estado final. O Transformer projeta os seis canais para 32 dimensões, soma posições senoidais e aplica uma camada de atenção com quatro cabeças.
+O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU percorrem a sequência e classificam a partir do estado final da recorrência. O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
 
 As redes usam normalização ajustada no treino, Adam e parada antecipada por F1 macro de validação. F1 macro dá o mesmo peso ao F1 das seis classes. O MCC multiclasse resume a concordância dos rótulos pela matriz de confusão. O modelo da demonstração foi escolhido na validação antes de abrir o teste.
 
@@ -195,7 +203,7 @@ Na atividade anotada, a cobertura foi de {_decimal(replay['cobertura_atividade']
 
 {recognized}## Reprodutibilidade e alcance
 
-Os comandos do projeto regeneram os resultados a partir da base, do protocolo e dos candidatos congelados. O notebook lê os arquivos da sessão e permite inspecionar os intervalos divergentes e os seis canais. [README](../README.md) · [Notebook](../notebooks/demonstracao_hapt.ipynb)
+Os comandos do projeto regeneram os resultados a partir da base, do protocolo e dos candidatos congelados. O notebook lê os arquivos da sessão e permite inspecionar os intervalos divergentes e os seis canais. [README]({repo_link}/README.md) · [Notebook]({repo_link}/notebooks/demonstracao_hapt.ipynb)
 
 Os resultados descrevem uma configuração por família nas condições do HAPT, com nove pessoas no teste e o mesmo aparelho posicionado na cintura. Novos aparelhos, posições ou protocolos precisam de avaliação própria.
 """
@@ -203,11 +211,14 @@ Os resultados descrevem uma configuração por família nas condições do HAPT,
 
 def export_report(
     protocol: Mapping[str, Any], output: Path, selection_path: Path, protocol_hash: str, destination: Path,
+    *, test_dir: Path | None = None, replay_dir: Path | None = None,
 ) -> Path:
-    inputs = load_report_inputs(output, selection_path)
+    test_dir = test_dir if test_dir is not None else output / "teste"
+    replay_dir = replay_dir if replay_dir is not None else output / "replay"
+    inputs = load_report_inputs(output, selection_path, test_dir=test_dir, replay_dir=replay_dir)
     if inputs.selection["proveniencia"]["protocolo_sha256"] != protocol_hash:
         raise HaptError("O protocolo do relatório diverge da seleção congelada.")
-    table = output / "teste" / "tabela_modelos.csv"
+    table = test_dir / "tabela_modelos.csv"
     from_summary = [
         {key: str(value) if value is not None else "" for key, value in row.items()}
         for row in inputs.test["resultados"]
@@ -217,14 +228,16 @@ def export_report(
 
     sources = {
         "tabela-modelos.csv": table,
-        "figuras/matriz-confusao.png": output / "teste" / "matriz_confusao_demonstracao.png",
-        "figuras/linha-do-tempo.png": output / "replay" / "linha_do_tempo.png",
+        "figuras/matriz-confusao.png": test_dir / "matriz_confusao_demonstracao.png",
+        "figuras/linha-do-tempo.png": replay_dir / "linha_do_tempo.png",
     }
     if inputs.replay["exemplo_erro"] is not None:
-        sources["figuras/caso-erro.png"] = output / "replay" / "caso_erro.png"
+        sources["figuras/caso-erro.png"] = replay_dir / "caso_erro.png"
     if inputs.replay["exemplo_troca"] is not None:
-        sources["figuras/troca-bem-acompanhada.png"] = output / "replay" / "troca_bem_acompanhada.png"
-    text = _render(inputs, protocol, read_csv(output / "teste" / "por_pessoa.csv"))
+        sources["figuras/troca-bem-acompanhada.png"] = replay_dir / "troca_bem_acompanhada.png"
+    repo_root = Path(__file__).resolve().parents[1]
+    repo_link = quote(relpath(repo_root, destination.resolve()))
+    text = _render(inputs, protocol, read_csv(test_dir / "por_pessoa.csv"), repo_link)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".relatorio-", dir=destination.parent) as temporary:
         staging = Path(temporary)

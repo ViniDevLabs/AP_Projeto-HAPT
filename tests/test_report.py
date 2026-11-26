@@ -40,3 +40,10 @@ def test_relatorio_confere_a_selecao_e_o_caso_de_erro(tmp_path):
     replay_path.write_text(json.dumps({**replay, "exemplo_erro": {"window_id": "a"}}), encoding="utf-8")
     with pytest.raises(HaptError, match="caso de erro"):
         load_report_inputs(tmp_path, selection_path)
+
+    later_test = test_dir.rename(tmp_path / "teste_02")
+    later_replay = replay_dir.rename(tmp_path / "replay_02")
+    (later_replay / "resumo.json").write_text(json.dumps(replay), encoding="utf-8")
+    selected = load_report_inputs(tmp_path, selection_path, test_dir=later_test, replay_dir=later_replay)
+    assert selected.test == test
+    assert selected.replay == replay

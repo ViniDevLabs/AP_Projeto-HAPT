@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--selecao", type=Path, help="Seleção congelada. Padrão: selecao.json em --saida.")
         if name == "relatar":
             command.add_argument("--destino", type=Path, help="Pasta do relatório. Padrão: relatorio em --saida.")
+            command.add_argument("--teste-dir", type=Path, help="Pasta da avaliação. Padrão: teste em --saida.")
+            command.add_argument("--replay-dir", type=Path, help="Pasta da reprodução. Padrão: replay em --saida.")
     args = parser.parse_args(argv)
 
     try:
@@ -57,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
             path = export_report(
                 protocol, args.saida, args.selecao or args.saida / "selecao.json",
                 hashlib.sha256(config_bytes).hexdigest(), args.destino or args.saida / "relatorio",
+                test_dir=args.teste_dir, replay_dir=args.replay_dir,
             )
             print(f"Relatório e figuras salvos em {path.parent.resolve()}.")
             return 0
