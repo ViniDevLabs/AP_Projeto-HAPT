@@ -161,3 +161,19 @@ A sessão 03/02 ilustra uma passagem de sentado para em pé. A atividade começa
 - `linha_do_tempo.png`, `troca_bem_acompanhada.png` e `caso_erro.png` mostram as faixas completas e os dois recortes.
 
 Repetições dos comandos geram pastas com sufixos numéricos, preservando a execução anterior.
+
+## Notebook e relatório
+
+Com `outputs/selecao.json`, `outputs/teste/` e `outputs/replay/` disponíveis, execute na raiz do repositório. A sequência usa o perfil CUDA já sincronizado. Em uma máquina com o perfil CPU, use `--extra cpu`.
+
+```bash
+uv run --locked --extra cuda python -m har.cli relatar --selecao outputs/selecao.json --destino docs
+uv run --locked --extra cuda jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=120 --output-dir=outputs/notebooks \
+  --output=demonstracao_hapt_executada notebooks/demonstracao_hapt.ipynb
+uv run --locked --extra cuda pytest -q
+```
+
+O [notebook-fonte](notebooks/demonstracao_hapt.ipynb) abre na sessão 03/02. Para explorar outra gravação, altere `EXPERIMENTO` e `PARTICIPANTE` na primeira célula. Para ampliar um trecho, informe `RECORTE_SEGUNDOS` com início e fim e execute todas as células. A cópia com as tabelas e figuras renderizadas fica em `outputs/notebooks/demonstracao_hapt_executada.ipynb`.
+
+O comando `relatar` confere se o teste e o replay vieram da seleção indicada. Depois gera o [relatório](docs/resultados.md), a [tabela em precisão integral](docs/tabela-modelos.csv) e as [figuras de apoio](docs/figuras/). Ao omitir `--destino docs`, os arquivos são gerados em `outputs/relatorio/`.
