@@ -1,26 +1,20 @@
 # Obtenção e auditoria do HAPT
 
-A auditoria inicial localiza a base, confere sua estrutura e gera os manifestos usados no preparo das janelas. Execute os comandos na raiz do repositório, depois de sincronizar o ambiente pelo procedimento do README.
-
-```bash
-uv run --locked python -m har.cli obter-dados
-uv run --locked python -m har.cli auditar
-uv run --locked pytest -q
-```
+O projeto usa os sinais brutos do HAPT v2.1. Siga a instalação e a sequência de obtenção, auditoria e preparo no [guia de execução](../README.md). Esta página descreve como a base é localizada e como os sinais se tornam janelas.
 
 ## Origem e reuso da base
 
-`obter-dados` procura uma pasta extraída em `data/hapt/` e depois a cópia HAPT ao lado do repositório. Em seguida, procura ZIPs nesses mesmos locais. O download oficial só ocorre quando faltam uma extração utilizável e um ZIP local. Antes de tornar o ZIP baixado disponível, o comando confere seu SHA-256 com o valor em `configs/protocolo.toml`. Um ZIP existente é mantido para novas extrações. [HAPT na UCI](https://doi.org/10.24432/C54G7M)
+`obter-dados` procura uma pasta extraída em `data/hapt/` e depois a pasta vizinha definida em `configs/protocolo.toml`. Em seguida, procura `data/hapt.zip` e o ZIP vizinho. Na ausência dessas cópias, baixa o ZIP oficial. Antes de extrair, o comando verifica o SHA-256 registrado no protocolo. Um ZIP com hash divergente gera um erro para que o arquivo seja conferido. [HAPT na UCI](https://doi.org/10.24432/C54G7M)
 
-Use `--data-root` antes do subcomando para indicar uma pasta extraída em outro local.
+Use `--data-root` antes do subcomando para indicar a pasta extraída que contém `RawData/`, `Train/`, `Test/` e `README.txt`. Por exemplo, para auditar uma pasta externa com o perfil já sincronizado:
 
 ```bash
-uv run --locked python -m har.cli --data-root '/caminho/para/HAPT' auditar
+uv run --locked --extra "$perfil_torch" python -m har.cli --data-root '/caminho/para/HAPT' auditar
 ```
 
-O ZIP oficial usado nesta execução foi salvo em `data/hapt.zip` e extraído para `data/hapt/`. A transferência teve o mesmo SHA-256 do arquivo já disponível ao lado do repositório. Os arquivos no cache são ignorados pelo Git e podem ser regenerados a partir da origem registrada no protocolo.
+Use a mesma pasta com `obter-dados`, `preparar` e `reproduzir` quando estiver trabalhando a partir dessa cópia. O cache em `data/` fica local e pode ser refeito a partir da origem do protocolo.
 
-## O que foi verificado
+## Verificações da auditoria
 
 Os arquivos de sensores são pareados pelo número do experimento e pela pessoa. Cada par contém três eixos de acelerômetro e três de giroscópio, com o mesmo número de instantes. A auditoria valida valores finitos, vínculo e limites dos intervalos anotados e a separação por pessoa. As anotações são lidas assumindo origem 1 e fim inclusivo, a convenção registrada no protocolo.
 
@@ -35,7 +29,7 @@ Os 21 participantes do desenvolvimento oficial se dividem em 17 de treino e quat
 
 O comando `auditar` pode ser repetido com a base local e aceita `--saida` para escolher outro diretório de saída. Os testes cobrem reuso da base, separação de pessoas, tamanho e conteúdo dos pares de sinais e limites das anotações.
 
-## Preparo das janelas
+## Janelas e normalização
 
 A grade começa no início de cada sessão, com 128 instantes e avanço de 64. A 50 Hz, cada janela cobre 2,56 s e a seguinte começa 1,28 s depois. Uma janela entra na classificação supervisionada quando está inteira dentro de um intervalo anotado de uma das seis classes básicas. As janelas restantes ficam disponíveis para a reprodução cronológica da sessão.
 
@@ -47,7 +41,7 @@ A grade começa no início de cada sessão, com 128 instantes e avanço de 64. A
 | Sem anotação | 2.086 | 495 | 999 |
 | Total | 10.022 | 2.378 | 5.053 |
 
-Cada partição tem um par de arquivos em `outputs/dados/janelas/`. O NPZ contém `X` em `float32`, com formato `[janelas, 128, 6]`, e os IDs na mesma ordem do CSV. No CSV, `row_idx` identifica a linha de `X`. Os limites são em amostras com origem zero e fim exclusivo. O ID de atividade fica vazio em janelas mistas ou sem anotação.
+Cada partição tem um par de arquivos em `outputs/dados/janelas/`. O NPZ contém `X` em `float32`, com formato `[janelas, 128, 6]`, e os IDs na mesma ordem do CSV. No CSV, `row_idx` identifica a linha de `X`. O `window_id` reúne experimento, participante e amostra inicial. Os limites são em amostras com origem zero e fim exclusivo. O ID de atividade fica vazio em janelas mistas ou sem anotação.
 
 Os sinais em `X` preservam as unidades originais e a ordem `acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z`. O arquivo `outputs/dados/normalizacao.npz` registra média e desvio-padrão populacional em `float64` para cada canal, calculados só nas 5.771 janelas elegíveis de treino. Esses valores são os parâmetros de normalização das redes. O Random Forest usa estatísticas extraídas das janelas em unidades originais.
 

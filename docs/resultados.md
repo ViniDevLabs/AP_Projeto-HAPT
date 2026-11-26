@@ -18,7 +18,7 @@ As partições são disjuntas por participante. Essa divisão impede que janelas
 
 ## Modelos e métricas
 
-O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU têm uma camada recorrente com 64 unidades e classificam a partir do estado final. O Transformer projeta os seis canais para 32 dimensões, soma posições senoidais e aplica uma camada de atenção com quatro cabeças.
+O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU percorrem a sequência e classificam a partir do estado final da recorrência. O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
 
 As redes usam normalização ajustada no treino, Adam e parada antecipada por F1 macro de validação. F1 macro dá o mesmo peso ao F1 das seis classes. O MCC multiclasse resume a concordância dos rótulos pela matriz de confusão. O modelo da demonstração foi escolhido na validação antes de abrir o teste.
 
