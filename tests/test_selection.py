@@ -34,6 +34,11 @@ def test_congela_validacao_reutiliza_selecao_e_detecta_checkpoint_alterado(tmp_p
         for index, label in enumerate(ACTIVITY_IDS)
     ]
     validation = PreparedSplit(np.zeros((len(rows), 128, 6), dtype=np.float32), rows)
+    test_rows = [
+        WindowRow(index, f"teste_{index}", 3, 3, "teste", index * 64, index * 64 + 128, "atividade", label)
+        for index, label in enumerate(ACTIVITY_IDS * 2)
+    ]
+    test_split = PreparedSplit(np.zeros((len(test_rows), 128, 6), dtype=np.float32), test_rows)
     hashes = {
         f"janelas/{split}.{extension}": f"{split}-{extension}"
         for split in ("treino", "validacao")
@@ -46,8 +51,14 @@ def test_congela_validacao_reutiliza_selecao_e_detecta_checkpoint_alterado(tmp_p
     }
     protocol = {"particoes": {"treino": [1], "validacao": [2], "teste": [3]}}
 
-    def load(output, protocol, splits):
-        assert splits == ("validacao",)
+    loaded_partitions = []
+
+    def load(output, protocol, splits, *, frozen_hashes=None):
+        loaded_partitions.extend(splits)
+        if splits == ("teste",):
+            assert frozen_hashes == preparation["arquivos_sha256"]
+            return {"teste": test_split}, preparation
+        assert splits == ("validacao",) and frozen_hashes is None
         return {"validacao": validation}, preparation
 
     benchmark_calls = []
@@ -92,10 +103,18 @@ def test_congela_validacao_reutiliza_selecao_e_detecta_checkpoint_alterado(tmp_p
     assert file_sha256(csv_path) == frozen["benchmark_cpu"]["csv_sha256"]
     assert selection.freeze_candidates(protocol, tmp_path, "protocolo-sintetico") == (path, frozen)
     assert len(benchmark_calls) == 1
+    assert "teste" not in loaded_partitions
+    test_inputs = selection.load_frozen_test(protocol, tmp_path, path, "protocolo-sintetico")
+    assert test_inputs.prepared is test_split
+    assert test_inputs.sha256 == file_sha256(path)
+    assert loaded_partitions.count("teste") == 1
 
     candidate = frozen["execucoes"]["gru_base_seed42"]
     (tmp_path / candidate["artefato"]).write_text("outros pesos", encoding="utf-8")
     original_selection = path.read_bytes()
+    with pytest.raises(HaptError, match="SHA-256 congelado"):
+        selection.load_frozen_test(protocol, tmp_path, path, "protocolo-sintetico")
+    assert loaded_partitions.count("teste") == 1
     with pytest.raises(HaptError, match="SHA-256 do modelo"):
         selection.freeze_candidates(protocol, tmp_path, "protocolo-sintetico")
     assert path.read_bytes() == original_selection

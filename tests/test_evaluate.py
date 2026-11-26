@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from har.data import HaptError
-from har.evaluate import classification_metrics, compare_validation_predictions, metrics_from_csv
+from har.evaluate import classification_metrics, compare_validation_predictions, describe_errors, metrics_from_csv
+from har.windows import WindowRow
 
 
 def test_classificacao_perfeita_contabiliza_as_seis_classes():
@@ -40,3 +41,17 @@ def test_compara_os_rotulos_e_as_predicoes_por_id(tmp_path):
         cnn.write_text(header + rows, encoding="utf-8")
         with pytest.raises(HaptError, match=message):
             compare_validation_predictions(rf, cnn)
+
+
+def test_analise_de_erros_conta_as_pessoas_e_preserva_a_janela_do_exemplo():
+    rows = [
+        WindowRow(index, f"teste_{index}", person, index, "teste", 64, 192, "atividade", label)
+        for index, (person, label) in enumerate([(2, 4), (4, 4), (4, 5), (9, 1)])
+    ]
+    errors = describe_errors(rows, [4, 4, 5, 1], [5, 5, 4, 1])
+    assert errors["total_erros"] == 3
+    assert errors["pares"][0] == {
+        "y_true": 4, "y_pred": 5, "janelas": 2, "fracao_dos_erros": 2 / 3, "por_pessoa": {2: 1, 4: 1},
+    }
+    assert errors["exemplo_erro"]["window_id"] == "teste_0"
+    assert errors["exemplo_erro"]["stop_sample"] == 192

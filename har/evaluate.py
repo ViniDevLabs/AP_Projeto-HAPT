@@ -1,6 +1,8 @@
 """Métricas de classificação para os seis IDs básicos do HAPT."""
 
 import csv
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,13 @@ from sklearn.metrics import (
 
 from har.data import HaptError
 from har.windows import ACTIVITY_IDS, WindowRow
+
+
+def write_table(path: Path, fields: Sequence[str], rows: Iterable[dict]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def write_predictions(
@@ -100,3 +109,38 @@ def compare_validation_predictions(reference: Path, candidate: Path) -> tuple[di
         classification_metrics(truth, [reference_rows[key][1] for key in candidate_rows]),
         classification_metrics(truth, [prediction for _, prediction in candidate_rows.values()]),
     )
+
+
+def describe_errors(rows: Sequence[WindowRow], truth: ArrayLike, predictions: ArrayLike) -> dict:
+    """Agrupa erros por par de classes e explicita em quais pessoas ocorreram."""
+    groups = defaultdict(list)
+    for row, expected, predicted in zip(rows, truth, predictions, strict=True):
+        if expected != predicted:
+            groups[int(expected), int(predicted)].append(row)
+    total = sum(map(len, groups.values()))
+    pairs = sorted(groups, key=lambda pair: (-len(groups[pair]), pair))
+    entries = []
+    for expected, predicted in pairs:
+        errors = groups[expected, predicted]
+        counts = Counter(row.subject_id for row in errors)
+        entries.append({
+            "y_true": expected,
+            "y_pred": predicted,
+            "janelas": len(errors),
+            "fracao_dos_erros": len(errors) / total,
+            "por_pessoa": dict(sorted(counts.items())),
+        })
+    example = None
+    if pairs:
+        expected, predicted = pairs[0]
+        row = groups[expected, predicted][0]
+        example = {
+            "window_id": row.window_id,
+            "subject_id": row.subject_id,
+            "experiment_id": row.experiment_id,
+            "start_sample": row.start_sample,
+            "stop_sample": row.stop_sample,
+            "y_true": expected,
+            "y_pred": predicted,
+        }
+    return {"total_erros": total, "pares": entries, "exemplo_erro": example}

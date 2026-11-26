@@ -258,7 +258,8 @@ def _read_split(directory: Path, split: str, summary: dict, people: set[int]) ->
 
 
 def load_prepared_splits(
-    output: Path, protocol: Mapping[str, Any], splits: Sequence[str]
+    output: Path, protocol: Mapping[str, Any], splits: Sequence[str],
+    *, frozen_hashes: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, PreparedSplit], dict]:
     """Abre somente as partições solicitadas usando o mesmo manifesto de preparo."""
     directory = output / "dados"
@@ -271,6 +272,8 @@ def load_prepared_splits(
         summary = json.loads(manifest.read_text(encoding="utf-8"))
         if summary["protocolo_preparo_sha256"] != _protocol_fingerprint(protocol):
             raise HaptError("A preparação foi feita com outro protocolo. Execute preparar novamente.")
+        if frozen_hashes is not None and summary["arquivos_sha256"] != frozen_hashes:
+            raise HaptError("Os hashes do preparo divergem da seleção congelada.")
         prepared = {
             split: _read_split(directory, split, summary, set(protocol["particoes"][split]))
             for split in splits
