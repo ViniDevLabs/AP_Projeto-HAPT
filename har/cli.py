@@ -39,15 +39,28 @@ def main(argv: list[str] | None = None) -> int:
     for name, help_text in (
         ("avaliar", "Avalia os candidatos congelados no teste oficial"),
         ("reproduzir", "Reproduz as sessões oficiais com o modelo da demonstração"),
+        ("relatar", "Exporta o relatório do teste e da reprodução"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--saida", type=Path, default=REPO_ROOT / "outputs", help="Diretório de saídas")
         command.add_argument("--selecao", type=Path, help="Seleção congelada. Padrão: selecao.json em --saida.")
+        if name == "relatar":
+            command.add_argument("--destino", type=Path, help="Pasta do relatório. Padrão: relatorio em --saida.")
     args = parser.parse_args(argv)
 
     try:
         config_bytes = args.config.read_bytes()
         protocol = tomllib.loads(config_bytes.decode("utf-8"))
+        if args.command == "relatar":
+            from har.report import export_report
+
+            path = export_report(
+                protocol, args.saida, args.selecao or args.saida / "selecao.json",
+                hashlib.sha256(config_bytes).hexdigest(), args.destino or args.saida / "relatorio",
+            )
+            print(f"Relatório e figuras salvos em {path.parent.resolve()}.")
+            return 0
+
         if args.command == "avaliar":
             from har.official_test import evaluate_frozen_candidates
 
