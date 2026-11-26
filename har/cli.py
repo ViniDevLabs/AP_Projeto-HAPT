@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Obtenção, preparo, treinamento e seleção com o HAPT")
+    parser = argparse.ArgumentParser(description="Obtenção, treinamento e avaliação com o HAPT")
     parser.add_argument("--config", type=Path, default=REPO_ROOT / "configs" / "protocolo.toml")
     parser.add_argument("--data-root", type=Path, help="Pasta do HAPT já extraído")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -36,11 +36,31 @@ def main(argv: list[str] | None = None) -> int:
         "--execucao", action="append",
         help="Nome da pasta de uma execução. Repita para cada execução a comparar.",
     )
+    for name, help_text in (
+        ("avaliar", "Avalia os candidatos congelados no teste oficial"),
+        ("reproduzir", "Reproduz as sessões oficiais com o modelo da demonstração"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("--saida", type=Path, default=REPO_ROOT / "outputs", help="Diretório de saídas")
+        command.add_argument("--selecao", type=Path, help="Seleção congelada. Padrão: selecao.json em --saida.")
     args = parser.parse_args(argv)
 
     try:
         config_bytes = args.config.read_bytes()
         protocol = tomllib.loads(config_bytes.decode("utf-8"))
+        if args.command == "avaliar":
+            from har.official_test import evaluate_frozen_candidates
+
+            path, summary = evaluate_frozen_candidates(
+                protocol, args.saida, args.selecao or args.saida / "selecao.json",
+                hashlib.sha256(config_bytes).hexdigest(),
+            )
+            print(f"Teste oficial · {summary['janelas']} janelas de {len(summary['participantes'])} participantes.")
+            for row in summary["resultados"]:
+                print(f"{row['modelo'].upper()} · F1 macro {row['f1_macro_teste']:.4f} · MCC {row['mcc_teste']:.4f}.")
+            print(f"Avaliação salva em {path.resolve()}.")
+            return 0
+
         if args.command == "congelar":
             from har.selection import freeze_candidates
 
@@ -82,6 +102,19 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         dataset = resolve_dataset(config, args.data_root)
+        if args.command == "reproduzir":
+            from har.replay import replay_frozen_sessions
+
+            path, summary = replay_frozen_sessions(
+                dataset, protocol, args.saida, args.selecao or args.saida / "selecao.json",
+                hashlib.sha256(config_bytes).hexdigest(),
+            )
+            print(
+                f"{summary['execucao']} · {summary['sessoes']} sessões e {summary['janelas']} janelas"
+                f" · reprodução salva em {path.resolve()}."
+            )
+            return 0
+
         if args.command == "preparar":
             summary = prepare_windows(dataset, protocol, args.saida)
             for name, split in summary["particoes"].items():

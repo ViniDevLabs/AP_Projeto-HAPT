@@ -117,3 +117,47 @@ A tabela traz a primeira medição. Na repetição, os p95 foram 6,179 ms para o
 - Cada pasta em `outputs/execucoes/` guarda o artefato do modelo e a avaliação usada na seleção. As redes também guardam o histórico e as curvas por época.
 
 Por padrão, a seleção usa os cinco diretórios `*_base_seed42`. Para especificar outros diretórios, passe `--execucao NOME` para cada execução a comparar, incluindo as cinco famílias. Repetir o congelamento com as mesmas entradas verifica e reutiliza a seleção salva. O teste oficial fica reservado para a avaliação dos candidatos congelados.
+
+## Teste oficial e reprodução das sessões
+
+```bash
+uv run --locked --extra cuda python -m har.cli avaliar --selecao outputs/selecao.json
+uv run --locked --extra cuda python -m har.cli reproduzir --selecao outputs/selecao.json
+uv run --locked --extra cuda pytest -q
+```
+
+Os dois comandos conferem o protocolo, os arquivos da seleção e os hashes do preparo antes da inferência. As predições foram geradas em CPU com os checkpoints congelados. Para avaliar com o PyTorch do perfil CPU, use `--extra cpu` nos comandos.
+
+### Teste oficial
+
+Os cinco modelos foram avaliados nas mesmas 2.877 janelas elegíveis dos nove participantes oficiais (2, 4, 9, 10, 12, 13, 18, 20 e 24). As latências incluem o tratamento do sinal e a obtenção da classe. Medimos as mesmas 500 janelas por modelo, com 50 chamadas de aquecimento e uma thread no Intel Core i5-12450HX.
+
+| Modelo | F1 macro validação | F1 macro teste | MCC teste | Acurácia teste | Δ F1 teste vs. RF | p95 CPU (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Random Forest | 0,8788 | 0,8785 | 0,8573 | 88,08% | 0,0000 | 7,616 |
+| CNN 1D | 0,9124 | **0,9096** | **0,8911** | **90,89%** | **+0,0311** | **0,078** |
+| LSTM | 0,9066 | 0,8710 | 0,8448 | 87,07% | −0,0075 | 0,263 |
+| GRU | 0,9275 | 0,8647 | 0,8385 | 86,51% | −0,0138 | 1,093 |
+| Transformer | **0,9477** | 0,8771 | 0,8531 | 87,73% | −0,0014 | 0,228 |
+
+A CNN foi a única a atingir a meta de F1 macro de 0,90 e registrou o menor p95. O Transformer, primeiro na validação, ficou em terceiro no teste, com queda de 0,0706 no F1 macro. A demonstração usa o Transformer selecionado na validação.
+
+Os valores de p95 variam entre medições em CPU.
+
+A CNN confundiu em pé com sentado em 105 janelas de três participantes. No Transformer, sentado como em pé foi o erro mais frequente, com 103 janelas de sete participantes. O sentido inverso apareceu em 82 janelas. Juntos, correspondem a 185 dos 353 erros do Transformer. Nesse modelo, o F1 macro por participante foi de 0,6443 na pessoa 10 a 0,9586 na pessoa 13. Esses resultados medem a transferência entre pessoas no protocolo do HAPT, com um Samsung Galaxy S II preso à cintura.
+
+`outputs/teste/` contém `tabela_modelos.csv` com as métricas de validação e teste, custo e latência, além das tabelas `por_classe.csv` e `por_pessoa.csv`. Cada candidato tem seu `predicoes.csv` e `metricas.json`, com matrizes de confusão em contagens e proporções por classe anotada. `analise_erros.json` detalha os pares de classes e as pessoas afetadas. A figura `matriz_confusao_demonstracao.png` mostra as duas matrizes do Transformer.
+
+### Reprodução
+
+O Transformer produziu 5.053 previsões nas 19 sessões oficiais, incluindo janelas de transição, mistas e sem anotação. Cada janela abrange 2,56 s e emite sua classe ao fim. A figura representa essa classe na faixa retrospectiva de 1,28 s que termina na emissão.
+
+As faixas cobriram os 4.327,80 s anotados com uma das seis atividades. Em 4.006,40 s observados entre emissões consecutivas da mesma anotação, ocorreram 273 trocas indevidas, ou 4,09 por minuto. Entre 82 trocas elegíveis, 56 foram reconhecidas dentro da nova atividade, 21 foram antecipadas e 5 ficaram sem acerto. A mediana do atraso nos eventos reconhecidos foi 1,31 s.
+
+A sessão 03/02 ilustra uma passagem de sentado para em pé. A atividade começa na anotação aos 55,38 s e tem a primeira emissão correta aos 56,32 s, com atraso de 0,94 s. Na mesma sessão, a janela `exp03_user02_0001728` cobre de 34,56 a 37,12 s e mostra o erro sentado como em pé. O recorte traz os três eixos de cada sensor.
+
+- `outputs/replay/sessoes/` guarda a grade de previsões, as anotações e os seis canais de cada sessão.
+- `outputs/replay/` contém as durações por atividade, as contagens por sessão e participante e o registro de cada troca elegível.
+- `linha_do_tempo.png`, `troca_bem_acompanhada.png` e `caso_erro.png` mostram as faixas completas e os dois recortes.
+
+Repetições dos comandos geram pastas com sufixos numéricos, preservando a execução anterior.
