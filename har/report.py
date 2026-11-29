@@ -17,7 +17,6 @@ from filelock import FileLock
 from har.audit import BASIC_ACTIVITIES
 from har.data import HaptError
 
-
 MODEL_NAMES = {"rf": "Random Forest", "cnn1d": "CNN 1D", "lstm": "LSTM", "gru": "GRU", "transformer": "Transformer"}
 
 
@@ -189,6 +188,8 @@ O benchmark inclui o preparo e a obtenção da classe para uma janela por chamad
 
 ## Erros e variação entre pessoas
 
+Para cada atividade, a precisão indica a fração de previsões daquela classe que estavam corretas. O recall indica a fração das janelas anotadas daquela classe que o modelo reconheceu. [Precisão, recall, F1 e suporte por atividade e modelo](metricas-por-atividade.csv)
+
 {failures} O F1 macro do {demo_name} variou de {_decimal(float(lowest['f1_macro']))} (pessoa {lowest['subject_id']}) a {_decimal(float(highest['f1_macro']))} (pessoa {highest['subject_id']}).
 
 ![Matriz de confusão do modelo da demonstração em contagens e proporções](figuras/matriz-confusao.png)
@@ -228,6 +229,7 @@ def export_report(
 
     sources = {
         "tabela-modelos.csv": table,
+        "metricas-por-atividade.csv": test_dir / "por_classe.csv",
         "figuras/matriz-confusao.png": test_dir / "matriz_confusao_demonstracao.png",
         "figuras/linha-do-tempo.png": replay_dir / "linha_do_tempo.png",
     }

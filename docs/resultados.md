@@ -8,11 +8,11 @@ Teste oficial e benchmark em CPU executados com **Python 3.14.10**.
 
 O HAPT v2.1 contém 61 sessões de 30 voluntários gravadas com um Samsung Galaxy S II na cintura. São três eixos de acelerômetro e três de giroscópio, a 50 Hz. Foram usadas janelas de 128 amostras (2,56 s), com avanço de 64 amostras (1,28 s). Uma janela entra na comparação das seis classes se estiver inteira dentro de uma anotação de atividade. [HAPT na UCI](https://doi.org/10.24432/C54G7M)
 
-| Partição | Pessoas | Janelas elegíveis | Uso |
-|---|---:|---:|---|
-| Treino | 17 | 5.771 | Ajuste das árvores, dos pesos e da normalização das redes |
-| Validação | 4 | 1.365 | Parada antecipada e seleção |
-| Teste oficial | 9 | 2.877 | Comparação dos candidatos congelados |
+| Partição      | Pessoas | Janelas elegíveis | Uso                                                       |
+| ------------- | ------: | ----------------: | --------------------------------------------------------- |
+| Treino        |      17 |             5.771 | Ajuste das árvores, dos pesos e da normalização das redes |
+| Validação     |       4 |             1.365 | Parada antecipada e seleção                               |
+| Teste oficial |       9 |             2.877 | Comparação dos candidatos congelados                      |
 
 As partições são disjuntas por participante. Essa divisão impede que janelas sobrepostas do mesmo sinal sejam compartilhadas entre treino e avaliação. O teste usa os mesmos IDs e rótulos para os cinco modelos.
 
@@ -24,19 +24,21 @@ As redes usam normalização ajustada no treino, Adam e parada antecipada por F1
 
 ## Resultados no teste oficial
 
-| Modelo | F1 macro validação | F1 macro teste | MCC teste | Acurácia teste | Δ F1 vs. RF | Mediana CPU (ms) | p95 CPU (ms) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Random Forest | 0,8788 | 0,8785 | 0,8573 | 88,08% | — | 7,066 | 7,616 |
-| CNN 1D | 0,9124 | 0,9096 | 0,8911 | 90,89% | +0,0311 | 0,064 | 0,078 |
-| LSTM | 0,9066 | 0,8710 | 0,8448 | 87,07% | -0,0075 | 0,228 | 0,263 |
-| GRU | 0,9275 | 0,8647 | 0,8385 | 86,51% | -0,0138 | 0,957 | 1,093 |
-| Transformer | 0,9477 | 0,8771 | 0,8531 | 87,73% | -0,0014 | 0,198 | 0,228 |
+| Modelo        | F1 macro validação | F1 macro teste | MCC teste | Acurácia teste | Δ F1 vs. RF | Mediana CPU (ms) | p95 CPU (ms) |
+| ------------- | -----------------: | -------------: | --------: | -------------: | ----------: | ---------------: | -----------: |
+| Random Forest |             0,8788 |         0,8785 |    0,8573 |         88,08% |           — |            7,066 |        7,616 |
+| CNN 1D        |             0,9124 |         0,9096 |    0,8911 |         90,89% |     +0,0311 |            0,064 |        0,078 |
+| LSTM          |             0,9066 |         0,8710 |    0,8448 |         87,07% |     -0,0075 |            0,228 |        0,263 |
+| GRU           |             0,9275 |         0,8647 |    0,8385 |         86,51% |     -0,0138 |            0,957 |        1,093 |
+| Transformer   |             0,9477 |         0,8771 |    0,8531 |         87,73% |     -0,0014 |            0,198 |        0,228 |
 
 O Transformer foi escolhido para a demonstração com F1 macro de 0,9477 na validação. No teste, seu F1 macro foi 0,8771 e sua posição foi 3ª. A exportação inclui parâmetros treináveis ou número de árvores, tempo de treino e métricas em precisão integral. [Tabela de métricas, custo e tempos](tabela-modelos.csv)
 
 O benchmark inclui o preparo e a obtenção da classe para uma janela por chamada. Foram medidas as mesmas 500 janelas para cada modelo, com 50 chamadas de aquecimento e uma thread no 12th Gen Intel(R) Core(TM) i5-12450HX. Esses tempos dependem do ambiente de execução.
 
 ## Erros e variação entre pessoas
+
+Para cada atividade, a precisão indica a fração de previsões daquela classe que estavam corretas. O recall indica a fração das janelas anotadas daquela classe que o modelo reconheceu. [Precisão, recall, F1 e suporte por atividade e modelo](metricas-por-atividade.csv)
 
 Transformer previu em pé em 103 janelas anotadas como sentado. Esse foi o par mais frequente entre seus 353 erros e apareceu em 7 participantes. CNN 1D previu sentado em 105 janelas anotadas como em pé. Esse foi o par mais frequente entre seus 262 erros e apareceu em 3 participantes. O F1 macro do Transformer variou de 0,6443 (pessoa 10) a 0,9586 (pessoa 13).
 
