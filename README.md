@@ -2,7 +2,7 @@
 
 O projeto compara Random Forest, CNN 1D, LSTM, GRU e Transformer para identificar seis atividades a partir de acelerômetro e giroscópio. A divisão por participante separa treino, validação e teste oficial. A demonstração reproduz gravações do HAPT e permite comparar anotações, previsões e sinais ao longo da sessão.
 
-[Resultados de referência](docs/resultados.md) · [Guia de dados](docs/dados.md)
+[Visão geral para começar](docs/visao-geral.md) · [Resultados de referência](docs/resultados.md) · [Guia de dados](docs/dados.md)
 
 ## Pré-requisitos
 
