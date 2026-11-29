@@ -1,6 +1,6 @@
 """Recarga e inferência em CPU dos modelos congelados."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -14,12 +14,11 @@ from har.features import extract_statistics
 from har.models import build_network
 from har.windows import ACTIVITY_IDS, normalize_windows
 
-
 Predictor = Callable[[NDArray[np.float32]], NDArray[np.int64]]
 
 
 @contextmanager
-def cpu_inference() -> Iterator[None]:
+def cpu_inference() -> Generator[None]:
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:

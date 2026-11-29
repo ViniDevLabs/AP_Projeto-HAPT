@@ -11,12 +11,16 @@ import numpy as np
 
 from har.audit import BASIC_ACTIVITIES
 from har.benchmark import benchmark_cpu
-from har.evaluate import classification_metrics, describe_errors, write_predictions, write_table
+from har.evaluate import (
+    classification_metrics,
+    describe_errors,
+    write_predictions,
+    write_table,
+)
 from har.inference import cpu_inference, load_predictor, predict_batches
 from har.selection import load_frozen_test
 from har.train import publish_run
 from har.windows import ACTIVITY_IDS, eligible_examples
-
 
 TARGET_F1_MACRO = 0.90
 
@@ -46,7 +50,7 @@ def _plot_confusion(path: Path, metrics: dict, name: str) -> None:
             text = f"{value:d}" if absolute else f"{value:.1%}"
             axis.text(column, row, text, ha="center", va="center",
                       color="white" if value > 0.56 * maximum else "#122a43", fontsize=9)
-    figure.savefig(path, dpi=155, facecolor="white")
+    figure.savefig(str(path), dpi=155, facecolor="white")
 
 
 def evaluate_frozen_candidates(

@@ -6,7 +6,6 @@ from numpy.typing import NDArray
 from har.data import HaptError
 from har.windows import CHANNELS
 
-
 STATISTICS = ("mean", "std", "min", "max", "rms")
 FEATURE_NAMES = tuple(f"{channel}_{statistic}" for channel in CHANNELS for statistic in STATISTICS)
 
@@ -22,4 +21,4 @@ def extract_statistics(windows: NDArray[np.float32]) -> NDArray[np.float64]:
         windows.max(axis=1),
         np.sqrt(np.square(windows, dtype=np.float64).mean(axis=1)),
     )
-    return np.stack(values, axis=2).reshape(len(windows), len(FEATURE_NAMES))
+    return np.stack(values, axis=2, dtype=np.float64).reshape(len(windows), len(FEATURE_NAMES))

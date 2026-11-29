@@ -14,9 +14,8 @@ import numpy as np
 from filelock import FileLock
 from numpy.typing import NDArray
 
-from har.audit import Annotation, PARTITIONS, read_dataset_index, read_labeled_session
+from har.audit import PARTITIONS, Annotation, read_dataset_index, read_labeled_session
 from har.data import HaptDataset, HaptError, file_sha256
-
 
 CHANNELS = ("acc_x", "acc_y", "acc_z", "gyro_x", "gyro_y", "gyro_z")
 ACTIVITY_IDS = tuple(range(1, 7))

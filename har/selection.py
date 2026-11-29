@@ -17,8 +17,13 @@ from har.benchmark import benchmark_cpu
 from har.data import HaptError, file_sha256
 from har.evaluate import classification_metrics, predictions_by_id
 from har.train import development_file_hashes
-from har.windows import ACTIVITY_IDS, PreparedSplit, eligible_examples, load_normalization, load_prepared_splits
-
+from har.windows import (
+    ACTIVITY_IDS,
+    PreparedSplit,
+    eligible_examples,
+    load_normalization,
+    load_prepared_splits,
+)
 
 FAMILIES = ("rf", "cnn1d", "lstm", "gru", "transformer")
 REFERENCE_RUNS = tuple(f"{family}_base_seed42" for family in FAMILIES)

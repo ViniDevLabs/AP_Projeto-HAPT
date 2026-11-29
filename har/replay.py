@@ -11,7 +11,12 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from har.audit import BASIC_ACTIVITIES, Annotation, read_dataset_index, read_labeled_session
+from har.audit import (
+    BASIC_ACTIVITIES,
+    Annotation,
+    read_dataset_index,
+    read_labeled_session,
+)
 from har.data import HaptDataset, HaptError
 from har.evaluate import describe_errors, write_table
 from har.inference import cpu_inference, load_predictor, predict_batches
@@ -19,7 +24,6 @@ from har.replay_plot import plot_timeline
 from har.selection import load_frozen_test
 from har.train import publish_run
 from har.windows import ACTIVITY_IDS, CHANNELS, WindowRow, segment_session
-
 
 DEMO_SESSION = (3, 2)
 
@@ -285,7 +289,7 @@ def replay_frozen_sessions(
 
         eligible = [row for row in frozen.prepared.rows if row.status == "atividade"]
         analysis = describe_errors(
-            eligible, [row.activity_id for row in eligible], predictions[[row.row_idx for row in eligible]],
+            eligible, np.asarray([row.activity_id for row in eligible], dtype=np.int64), predictions[[row.row_idx for row in eligible]],
         )
         example = analysis["exemplo_erro"]
         if example is not None:

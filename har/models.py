@@ -45,6 +45,8 @@ class RecurrentClassifier(nn.Module):
 class TemporalTransformer(nn.Module):
     """Aplica uma camada de autoatenção sobre a janela com posição senoidal fixa."""
 
+    positions: Tensor
+
     def __init__(self, length: int, d_model: int, heads: int, feedforward: int) -> None:
         super().__init__()
         if heads < 1 or d_model < 1 or d_model % heads:

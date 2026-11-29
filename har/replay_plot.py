@@ -1,12 +1,12 @@
 """Figuras estáticas das faixas de atividades e dos sinais originais."""
 
+import itertools
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
 from har.audit import BASIC_ACTIVITIES
-
 
 COLORS = ("#e1e6ec", "#1d70a2", "#d66f2d", "#04977c", "#b24670", "#ddab22", "#7a58a8", "#8594ad")
 LABELS = ("Sem rótulo ou previsão", *BASIC_ACTIVITIES, "Transição anotada")
@@ -15,7 +15,7 @@ LABELS = ("Sem rótulo ou previsão", *BASIC_ACTIVITIES, "Transição anotada")
 def _draw_band(axis, labels: NDArray[np.int16], start: int, frequency: int) -> None:
     changes = np.flatnonzero(np.diff(labels)) + 1
     edges = np.concatenate(([0], changes, [len(labels)]))
-    for first, stop in zip(edges[:-1], edges[1:], strict=True):
+    for first, stop in itertools.pairwise(edges):
         axis.broken_barh(
             [((start + first) / frequency, (stop - first) / frequency)], (0.05, 0.9),
             facecolors=COLORS[labels[first]],
@@ -39,7 +39,7 @@ def plot_timeline(
     heights = [1, 1] if signals is None else [0.6, 0.6, 1.8, 1.8]
     figure = Figure(figsize=(12.1, 3.5 if signals is None else 7), layout="constrained")
     FigureCanvasAgg(figure)
-    axes = figure.subplots(len(heights), 1, sharex=True, height_ratios=heights)
+    axes = figure.subplots(len(heights), 1, sharex=True, gridspec_kw={"height_ratios": heights})
     figure.suptitle(title, fontsize=15, fontweight="bold")
     _draw_band(axes[0], actual, start, frequency)
     _draw_band(axes[1], predictions, start, frequency)
@@ -67,4 +67,4 @@ def plot_timeline(
     visible = np.union1d(actual, predictions)
     legend = [Patch(facecolor=COLORS[label], label=LABELS[label]) for label in visible]
     figure.legend(handles=legend, loc="outside lower center", ncols=min(len(legend), 4), frameon=False, fontsize=9)
-    figure.savefig(path, dpi=155, facecolor="white")
+    figure.savefig(str(path), dpi=155, facecolor="white")

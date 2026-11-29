@@ -19,7 +19,6 @@ from har.evaluate import metrics_from_csv, write_predictions
 from har.features import FEATURE_NAMES, extract_statistics
 from har.windows import eligible_examples, load_prepared_splits
 
-
 DEVELOPMENT_SPLITS = ("treino", "validacao")
 
 
@@ -63,7 +62,7 @@ def train_random_forest(
     start = perf_counter()
     model.fit(features_train, y_train)
     seconds = perf_counter() - start
-    predictions = model.predict(features_val)
+    predictions = np.asarray(model.predict(features_val), dtype=np.int64)
 
     runs = output / "execucoes"
     runs.mkdir(parents=True, exist_ok=True)
@@ -92,7 +91,7 @@ def train_random_forest(
             },
             "parametros": model.get_params(),
             "atributos": list(FEATURE_NAMES),
-            "classes_modelo": model.classes_.tolist(),
+            "classes_modelo": np.asarray(model.classes_).tolist(),
             "janelas_treino": len(y_train),
             "janelas_validacao": len(y_val),
             "tempo_treino_segundos": seconds,

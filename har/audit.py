@@ -15,7 +15,6 @@ from numpy.typing import NDArray
 
 from har.data import HaptDataset, HaptError, SessionFiles, file_sha256, list_sessions
 
-
 PARTITIONS = ("treino", "validacao", "teste")
 BASIC_ACTIVITIES = ("Caminhando", "Subindo escadas", "Descendo escadas", "Sentado", "Em pé", "Deitado")
 
@@ -242,7 +241,7 @@ def _plot_session(
     timeline.set_xlim(0, len(acc) / frequency)
     figure.legend(handles=legend, loc="outside lower center", ncols=4, frameon=False)
     figure.suptitle(f"HAPT  |  Sessão {session.experiment_id:02d} do participante {session.subject_id:02d}")
-    figure.savefig(path, dpi=160)
+    figure.savefig(str(path), dpi=160)
 
 
 def _write_outputs(

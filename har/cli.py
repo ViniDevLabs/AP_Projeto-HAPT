@@ -9,7 +9,6 @@ from har.audit import audit_dataset
 from har.data import HaptConfig, HaptError, obtain_dataset, resolve_dataset
 from har.windows import prepare_windows
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 

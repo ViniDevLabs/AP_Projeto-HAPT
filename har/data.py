@@ -6,13 +6,12 @@ import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile, is_zipfile
 
 from filelock import FileLock
-
 
 REQUIRED_FILES = (
     "README.txt",
@@ -166,22 +165,15 @@ def _extract_archive(archive: Path, config: HaptConfig) -> None:
 
 def _download_archive(config: HaptConfig) -> None:
     config.cache_archive.parent.mkdir(parents=True, exist_ok=True)
-    pending = NamedTemporaryFile(
-        prefix=f"{config.cache_archive.name}.",
-        suffix=".part",
-        dir=config.cache_archive.parent,
-        delete=False,
-    )
-    pending_path = Path(pending.name)
     try:
-        with pending, urlopen(config.url, timeout=30) as response:
-            shutil.copyfileobj(response, pending, length=1024 * 1024)
-        _verify_archive(pending_path, config.archive_sha256)
-        pending_path.rename(config.cache_archive)
+        with TemporaryDirectory(prefix=".hapt-download-", dir=config.cache_archive.parent) as staging:
+            pending_path = Path(staging) / config.cache_archive.name
+            with pending_path.open("wb") as pending, urlopen(config.url, timeout=30) as response:
+                shutil.copyfileobj(response, pending, length=1024 * 1024)
+            _verify_archive(pending_path, config.archive_sha256)
+            pending_path.rename(config.cache_archive)
     except OSError as error:
         raise HaptError(f"Falha ao baixar o HAPT de {config.url}: {error}.") from error
-    finally:
-        pending_path.unlink(missing_ok=True)
 
 
 def obtain_dataset(config: HaptConfig, data_root: Path | None = None) -> HaptDataset:

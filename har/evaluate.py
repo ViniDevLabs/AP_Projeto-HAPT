@@ -10,7 +10,6 @@ from numpy.typing import ArrayLike, NDArray
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
-    f1_score,
     matthews_corrcoef,
     precision_recall_fscore_support,
 )
@@ -51,13 +50,15 @@ def classification_metrics(y_true: ArrayLike, y_pred: ArrayLike) -> dict:
         raise HaptError("Os rótulos da avaliação devem estar entre 1 e 6.")
 
     precision, recall, f1, support = precision_recall_fscore_support(
-        truth, predicted, labels=ACTIVITY_IDS, zero_division=0
+        truth, predicted, labels=ACTIVITY_IDS, average=None,
+        zero_division=0,  # pyright: ignore[reportArgumentType]  # scikit-learn aceita 0 para classes ausentes.
     )
+    precision, recall, f1, support = map(np.asarray, (precision, recall, f1, support))
     return {
         "janelas": len(truth),
         "classes": list(ACTIVITY_IDS),
         "acuracia": float(accuracy_score(truth, predicted)),
-        "f1_macro": float(f1_score(truth, predicted, labels=ACTIVITY_IDS, average="macro", zero_division=0)),
+        "f1_macro": float(np.mean(f1)),
         "mcc": float(matthews_corrcoef(truth, predicted)),
         "por_classe": {
             label: {
@@ -114,7 +115,7 @@ def compare_validation_predictions(reference: Path, candidate: Path) -> tuple[di
 def describe_errors(rows: Sequence[WindowRow], truth: ArrayLike, predictions: ArrayLike) -> dict:
     """Agrupa erros por par de classes e explicita em quais pessoas ocorreram."""
     groups = defaultdict(list)
-    for row, expected, predicted in zip(rows, truth, predictions, strict=True):
+    for row, expected, predicted in zip(rows, np.asarray(truth), np.asarray(predictions), strict=True):
         if expected != predicted:
             groups[int(expected), int(predicted)].append(row)
     total = sum(map(len, groups.values()))

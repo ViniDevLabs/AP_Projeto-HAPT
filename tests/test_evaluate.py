@@ -2,7 +2,12 @@ import numpy as np
 import pytest
 
 from har.data import HaptError
-from har.evaluate import classification_metrics, compare_validation_predictions, describe_errors, metrics_from_csv
+from har.evaluate import (
+    classification_metrics,
+    compare_validation_predictions,
+    describe_errors,
+    metrics_from_csv,
+)
 from har.windows import WindowRow
 
 

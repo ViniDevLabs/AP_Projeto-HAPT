@@ -17,7 +17,11 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 from har.data import HaptError, file_sha256
-from har.evaluate import classification_metrics, compare_validation_predictions, write_predictions
+from har.evaluate import (
+    classification_metrics,
+    compare_validation_predictions,
+    write_predictions,
+)
 from har.models import build_network
 from har.train import DEVELOPMENT_SPLITS, development_file_hashes, publish_run
 from har.windows import (
@@ -45,8 +49,12 @@ class WindowDataset(Dataset):
         return self.windows[index], self.targets[index], self.rows[index].window_id
 
 
+class WindowLoader(DataLoader):
+    dataset: WindowDataset
+
+
 def _train_epoch(
-    model: nn.Module, loader: DataLoader, optimizer: torch.optim.Optimizer,
+    model: nn.Module, loader: WindowLoader, optimizer: torch.optim.Optimizer,
     criterion: nn.Module, device: torch.device,
 ) -> float:
     model.train()
@@ -63,7 +71,7 @@ def _train_epoch(
 
 @torch.inference_mode()
 def _evaluate_network(
-    model: nn.Module, loader: DataLoader, criterion: nn.Module, device: torch.device
+    model: nn.Module, loader: WindowLoader, criterion: nn.Module, device: torch.device
 ) -> tuple[float, NDArray[np.int64]]:
     model.eval()
     total_loss = torch.zeros((), device=device)
@@ -83,7 +91,7 @@ def _evaluate_network(
 
 
 def _fit_network(
-    model: nn.Module, training: DataLoader, validation: DataLoader, criterion: nn.Module,
+    model: nn.Module, training: WindowLoader, validation: WindowLoader, criterion: nn.Module,
     device: torch.device, params: Mapping[str, Any], checkpoint: Path,
 ) -> tuple[list[dict], int, NDArray[np.int64]]:
     optimizer = torch.optim.Adam(
@@ -161,7 +169,7 @@ def _save_history(directory: Path, history: list[dict], best_epoch: int, model_n
         axis.set_xlabel("Época")
         axis.grid(alpha=0.2)
         axis.legend()
-    figure.savefig(directory / "curvas.png", dpi=150)
+    figure.savefig(str(directory / "curvas.png"), dpi=150)
 
 
 def train_network(
@@ -196,8 +204,8 @@ def train_network(
         "pin_memory": device.type == "cuda",
     }
     shuffle_generator = torch.Generator().manual_seed(seed)
-    shuffled = DataLoader(train, shuffle=True, generator=shuffle_generator, **loader_options)
-    validation = DataLoader(val, shuffle=False, **loader_options)
+    shuffled = WindowLoader(train, shuffle=True, generator=shuffle_generator, **loader_options)
+    validation = WindowLoader(val, shuffle=False, **loader_options)
     architecture_key = "recorrentes" if model_name in ("lstm", "gru") else model_name
     architecture = protocol["redes"].get(architecture_key, {})
     model = build_network(model_name, train.windows.shape[1], architecture).to(device)
@@ -218,7 +226,7 @@ def train_network(
         if not np.array_equal(predictions, best_predictions):
             raise HaptError(f"O checkpoint de {model_name} alterou as previsões de validação após a recarga.")
         _, train_predictions = _evaluate_network(
-            model, DataLoader(train, shuffle=False, **loader_options), criterion, device
+            model, WindowLoader(train, shuffle=False, **loader_options), criterion, device
         )
         train_metrics = classification_metrics(train.labels, train_predictions)
 

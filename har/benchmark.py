@@ -8,6 +8,7 @@ import numpy as np
 import sklearn
 import torch
 from numpy.typing import NDArray
+
 from har.inference import cpu_inference, load_predictor
 
 

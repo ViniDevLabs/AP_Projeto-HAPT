@@ -3,7 +3,13 @@ import pytest
 
 from har.audit import Annotation
 from har.data import HaptError, file_sha256
-from har.windows import CHANNELS, fit_normalization, load_normalization, normalize_windows, segment_session
+from har.windows import (
+    CHANNELS,
+    fit_normalization,
+    load_normalization,
+    normalize_windows,
+    segment_session,
+)
 
 
 @pytest.mark.parametrize(("n_samples", "starts"), [(127, []), (128, [0]), (192, [0, 64])])
