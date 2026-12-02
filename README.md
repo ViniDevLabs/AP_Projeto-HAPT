@@ -13,15 +13,15 @@ O projeto compara Random Forest, CNN 1D, LSTM, GRU e Transformer para identifica
 
 O `pyproject.toml` declara as dependências e o `uv.lock` fixa as versões. Os comandos a seguir são executados em Bash ou Zsh, na pasta que contém `pyproject.toml`.
 
-| Biblioteca | Versão fixada | Uso |
-|---|---|---|
-| NumPy | 2.5.5 | Leitura, janelamento e normalização dos sinais |
-| scikit-learn | 1.9.1 | Random Forest e métricas, incluindo F1 macro e MCC |
-| PyTorch | 2.15.0+cpu ou 2.15.0+cu132 | Treino, recarga e inferência das redes |
-| Joblib | 1.6.0 | Persistência do Random Forest |
-| Matplotlib | 3.11.2 | Figuras de auditoria, treino, teste e reprodução |
-| FileLock e threadpoolctl | 4.2.4 e 3.8.0 | Escrita coordenada dos artefatos e controle de threads do benchmark |
-| Jupyter Notebook, nbconvert e pytest | 7.6.5, 7.17.2 e 9.2.0 | Demonstração, execução do notebook e testes |
+| Biblioteca                           | Versão fixada              | Uso                                                                 |
+| ------------------------------------ | -------------------------- | ------------------------------------------------------------------- |
+| NumPy                                | 2.5.5                      | Leitura, janelamento e normalização dos sinais                      |
+| scikit-learn                         | 1.9.1                      | Random Forest e métricas, incluindo F1 macro e MCC                  |
+| PyTorch                              | 2.15.0+cpu ou 2.15.0+cu132 | Treino, recarga e inferência das redes                              |
+| Joblib                               | 1.6.0                      | Persistência do Random Forest                                       |
+| Matplotlib                           | 3.11.2                     | Figuras de auditoria, treino, teste e reprodução                    |
+| FileLock e threadpoolctl             | 4.2.4 e 3.8.0              | Escrita coordenada dos artefatos e controle de threads do benchmark |
+| Jupyter Notebook, nbconvert e pytest | 7.6.5, 7.17.2 e 9.2.0      | Demonstração, execução do notebook e testes                         |
 
 ## Executar o projeto
 
@@ -50,11 +50,11 @@ uv run --locked --extra "$perfil_torch" python -m har.cli preparar
 
 A auditoria deve encontrar **61 sessões**, **1.122.772 amostras** e **1.214 intervalos anotados**. O preparo gera janelas de 128 instantes × 6 canais, com avanço de 64 amostras a 50 Hz.
 
-| Partição | Participantes | Janelas elegíveis |
-|---|---:|---:|
-| Treino | 17 | 5.771 |
-| Validação | 4 | 1.365 |
-| Teste oficial | 9 | 2.877 |
+| Partição      | Participantes | Janelas elegíveis |
+| ------------- | ------------: | ----------------: |
+| Treino        |            17 |             5.771 |
+| Validação     |             4 |             1.365 |
+| Teste oficial |             9 |             2.877 |
 
 O preparo salva médias e escalas calculadas nas janelas elegíveis de treino. Veja as convenções de índice, categorias de janela e arquivos no [guia de dados](docs/dados.md).
 
@@ -115,15 +115,15 @@ uv run --locked --extra "$perfil_torch" pytest -q
 
 ## Onde encontrar as saídas
 
-| Caminho | Conteúdo |
-|---|---|
-| `outputs/dados/` | Auditoria, partições, janelas, normalização e hashes do preparo |
-| `outputs/execucoes/` | Modelos, configurações e validação de cada execução |
-| `outputs/selecao.json` | Candidatos congelados e modelo da demonstração |
-| `outputs/teste/` | Predições, F1 macro, MCC, métricas por classe e pessoa, confusões e latências em CPU |
-| `outputs/replay/` | Predições, anotações e seis canais por sessão, durações, eventos e figuras |
-| `outputs/relatorio/` | Relatório, tabela de modelos e figuras exportadas |
-| `outputs/notebooks/` | Cópia executada do notebook |
+| Caminho                | Conteúdo                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `outputs/dados/`       | Auditoria, partições, janelas, normalização e hashes do preparo                      |
+| `outputs/execucoes/`   | Modelos, configurações e validação de cada execução                                  |
+| `outputs/selecao.json` | Candidatos congelados e modelo da demonstração                                       |
+| `outputs/teste/`       | Predições, F1 macro, MCC, métricas por classe e pessoa, confusões e latências em CPU |
+| `outputs/replay/`      | Predições, anotações e seis canais por sessão, durações, eventos e figuras           |
+| `outputs/relatorio/`   | Relatório, tabela de modelos e figuras exportadas                                    |
+| `outputs/notebooks/`   | Cópia executada do notebook                                                          |
 
 O Git versiona código, configuração, dependências fixadas, notebook-fonte e documentação de referência em `docs/`. O ambiente `.venv/`, a base em `data/` e as saídas de execução em `outputs/` ficam locais.
 
