@@ -43,6 +43,15 @@ Quando o F1 macro melhora pelo menos 0,0001, o programa guarda uma cópia dos pe
 
 O comando `congelar` registra um candidato por família e escolhe o da demonstração pela validação. A ordenação usa F1 macro arredondado a três casas, seguido pelo MCC, pela menor latência p95 em CPU e pelo identificador da execução. O **MCC** é o coeficiente de correlação de Matthews calculado sobre as seis classes. O valor 1 corresponde à concordância perfeita entre previsão e anotação. A seleção registra os hashes dos dados e dos modelos para conferir sua identidade na avaliação. [Seleção dos candidatos](../har/selection.py)
 
+## Duas escalas: a janela e a gravação
+
+O projeto avalia os modelos em duas escalas, porque elas respondem perguntas diferentes.
+
+1. **Por janela.** Cada trecho de 2,56 s recebe uma das seis atividades e é comparado à anotação. Só entram as janelas que ficam inteiras dentro de uma atividade, que são 2.877 no teste. Essa escala responde "quantos trechos o modelo acerta?" e é medida com F1 macro, MCC, precisão, recall e matriz de confusão.
+2. **Na gravação.** O modelo percorre a sessão inteira em ordem, inclusive transições e trechos sem anotação: são 5.053 janelas nas 19 sessões do teste. Cada decisão sai no fim da janela, uma a cada 1,28 s, e ocupa só o último 1,28 s antes da emissão. Assim, duas janelas vizinhas não contam duas vezes o trecho que compartilham, e as decisões formam uma linha do tempo contínua. Essa escala responde "o que a pessoa fez e por quanto tempo?" e é medida pela duração de cada atividade, pelo atraso até a primeira emissão correta depois de uma troca e pelas trocas indevidas por minuto.
+
+Um bom resultado na primeira escala não garante um bom resultado na segunda. Erros isolados quase não mudam a duração, mas erros seguidos podem apagar uma postura inteira da linha do tempo. Na sessão 03/02, 34,30 s anotados como sentado viraram 0,00 s na previsão do Transformer. [Reprodução das sessões](../har/replay.py)
+
 ## Como ler o resultado e a demonstração
 
 Na execução de referência em Python 3.14.10, o **Transformer** liderou a validação com F1 macro de **0,9477** e foi escolhido para a demonstração. Depois de congelar a seleção, os modelos classificaram as 2.877 janelas elegíveis do teste. A **CNN 1D** obteve **0,9096 de F1 macro** e **0,8911 de MCC**, atingindo a meta de 0,90 em F1 macro. O Random Forest alcançou 0,8785 de F1 macro. O **BiLSTM**, incluído depois dessa primeira avaliação com o mesmo protocolo, ficou com 0,8805 na validação e 0,8509 no teste, o menor F1 macro entre os seis. A mudança de ordem mostra por que o projeto reserva participantes para a avaliação final. Esses números descrevem uma configuração por família, uma semente e as condições de coleta do HAPT. [Resultados por modelo](resultados.md)

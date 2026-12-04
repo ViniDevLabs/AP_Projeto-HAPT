@@ -1,6 +1,6 @@
 # Reconhecimento de atividades humanas no HAPT
 
-O projeto compara Random Forest, CNN 1D, LSTM, LSTM bidirecional (BiLSTM), GRU e Transformer para identificar seis atividades a partir de acelerômetro e giroscópio. A divisão por participante separa treino, validação e teste oficial. A demonstração reproduz gravações do HAPT e permite comparar anotações, previsões e sinais ao longo da sessão.
+O projeto compara Random Forest, CNN 1D, LSTM, LSTM bidirecional (BiLSTM), GRU e Transformer para identificar seis atividades a partir de acelerômetro e giroscópio. A divisão por participante separa treino, validação e teste oficial. A avaliação tem duas escalas. Por janela, cada trecho de 2,56 s recebe uma atividade e o acerto é medido com F1 macro e MCC. Na gravação, as decisões emitidas a cada 1,28 s formam a linha do tempo da sessão, onde se medem durações, atrasos nas trocas e trocas indevidas. A demonstração reproduz gravações do HAPT e permite comparar anotações, previsões e sinais ao longo da sessão.
 
 [Visão geral para começar](docs/visao-geral.md) · [Resultados de referência](docs/resultados.md) · [Guia de dados](docs/dados.md)
 

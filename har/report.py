@@ -226,6 +226,8 @@ Para cada atividade, a precisão indica a fração de previsões daquela classe 
 
 {case}## Reprodução das sessões
 
+As seções anteriores avaliam cada janela isoladamente. Aqui as decisões são postas em ordem para formar a linha do tempo da gravação. Essa segunda escala mede durações, atrasos nas trocas e trocas indevidas, e mostra quando erros seguidos apagam uma atividade que a métrica por janela trata como poucos erros isolados.
+
 O {demo_name} emitiu {_count(replay['janelas'])} previsões nas {replay['sessoes']} sessões oficiais, incluindo janelas que cruzam transições e trechos sem rótulo. Cada decisão é emitida no fim da janela. A faixa prevista é retrospectiva e cobre os últimos {_decimal(step / frequency, 2)} s até a emissão.
 
 Na atividade anotada, a cobertura foi de {_decimal(replay['cobertura_atividade'] * 100, 1)}%. Houve {replay['trocas_indevidas']} trocas indevidas durante pares de emissões da mesma anotação, à taxa de {_decimal(replay['trocas_indevidas_por_minuto'], 2)} por minuto observado. Das {replay['eventos_elegiveis']} trocas elegíveis, {replay['eventos_reconhecidos']} foram reconhecidas, {replay['eventos_antecipados']} antecipadas e {replay['eventos_sem_acerto']} ficaram sem acerto. A mediana de atraso dos eventos reconhecidos foi {latency}.

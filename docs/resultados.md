@@ -51,6 +51,8 @@ A janela `exp03_user02_0001728` vai de 34,56 a 37,12 s. A atividade anotada é s
 
 ## Reprodução das sessões
 
+As seções anteriores avaliam cada janela isoladamente. Aqui as decisões são postas em ordem para formar a linha do tempo da gravação. Essa segunda escala mede durações, atrasos nas trocas e trocas indevidas, e mostra quando erros seguidos apagam uma atividade que a métrica por janela trata como poucos erros isolados.
+
 O Transformer emitiu 5.053 previsões nas 19 sessões oficiais, incluindo janelas que cruzam transições e trechos sem rótulo. Cada decisão é emitida no fim da janela. A faixa prevista é retrospectiva e cobre os últimos 1,28 s até a emissão.
 
 Na atividade anotada, a cobertura foi de 100,0%. Houve 273 trocas indevidas durante pares de emissões da mesma anotação, à taxa de 4,09 por minuto observado. Das 82 trocas elegíveis, 56 foram reconhecidas, 21 antecipadas e 5 ficaram sem acerto. A mediana de atraso dos eventos reconhecidos foi 1,31 s.
