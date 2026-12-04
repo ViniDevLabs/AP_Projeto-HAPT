@@ -21,6 +21,7 @@ from har.data import HaptDataset, HaptError
 from har.evaluate import describe_errors, write_table
 from har.inference import cpu_inference, load_predictor, predict_batches
 from har.replay_plot import plot_timeline
+from har.report import MODEL_NAMES
 from har.selection import load_frozen_test
 from har.train import publish_run
 from har.windows import ACTIVITY_IDS, CHANNELS, WindowRow, segment_session
@@ -208,7 +209,7 @@ def replay_frozen_sessions(
     family = frozen.selection["modelo_demonstracao"]
     identifier = frozen.selection["candidatos"][family]
     run = frozen.selection["execucoes"][identifier]
-    nickname = "CNN 1D" if family == "cnn1d" else family.upper()
+    nickname = MODEL_NAMES.get(family, family)
     length, hop = protocol["janelas"]["comprimento"], protocol["janelas"]["passo"]
     frequency = protocol["sinais"]["frequencia_hz"]
     if not 0 < hop <= length:

@@ -30,16 +30,26 @@ class CNN1D(nn.Module):
 
 
 class RecurrentClassifier(nn.Module):
-    """Classifica pelo último estado oculto de uma recorrência unidirecional."""
+    """Classifica pelo estado final da recorrência.
+
+    Na versão bidirecional, junta o estado final de cada direção. O da direção reversa termina no primeiro
+    instante, depois de percorrer a janela inteira.
+    """
 
     def __init__(self, recurrent: nn.LSTM | nn.GRU) -> None:
         super().__init__()
         self.recurrent = recurrent
-        self.classifier = nn.Sequential(nn.Dropout(0.2), nn.Linear(recurrent.hidden_size, len(ACTIVITY_IDS)))
+        directions = 2 if recurrent.bidirectional else 1
+        self.classifier = nn.Sequential(
+            nn.Dropout(0.2), nn.Linear(recurrent.hidden_size * directions, len(ACTIVITY_IDS)),
+        )
 
     def forward(self, windows: Tensor) -> Tensor:
-        outputs, _ = self.recurrent(windows)
-        return self.classifier(outputs[:, -1, :])
+        outputs, state = self.recurrent(windows)
+        if not self.recurrent.bidirectional:
+            return self.classifier(outputs[:, -1, :])
+        hidden = state[0] if isinstance(state, tuple) else state
+        return self.classifier(torch.cat((hidden[-2], hidden[-1]), dim=1))
 
 
 class TemporalTransformer(nn.Module):
@@ -75,6 +85,10 @@ def build_network(name: str, length: int, architecture: Mapping[str, int]) -> nn
         return CNN1D()
     if name == "lstm":
         return RecurrentClassifier(nn.LSTM(len(CHANNELS), architecture["largura_oculta"], batch_first=True))
+    if name == "bilstm":
+        return RecurrentClassifier(
+            nn.LSTM(len(CHANNELS), architecture["largura_oculta"], batch_first=True, bidirectional=True)
+        )
     if name == "gru":
         return RecurrentClassifier(nn.GRU(len(CHANNELS), architecture["largura_oculta"], batch_first=True))
     if name == "transformer":

@@ -25,7 +25,7 @@ from har.windows import (
     load_prepared_splits,
 )
 
-FAMILIES = ("rf", "cnn1d", "lstm", "gru", "transformer")
+FAMILIES = ("rf", "cnn1d", "lstm", "bilstm", "gru", "transformer")
 REFERENCE_RUNS = tuple(f"{family}_base_seed42" for family in FAMILIES)
 SELECTION_CRITERIA = (
     "f1_macro_arredondado_3_casas_desc",

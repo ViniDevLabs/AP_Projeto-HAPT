@@ -97,7 +97,7 @@ def test_congela_validacao_reutiliza_selecao_e_detecta_checkpoint_alterado(tmp_p
     path, frozen = selection.freeze_candidates(protocol, tmp_path, "protocolo-sintetico")
     assert frozen["modelo_demonstracao"] == "gru"
     assert frozen["candidatos"]["gru"] == "gru_base_seed42"
-    assert len(frozen["candidatos"]) == 5
+    assert len(frozen["candidatos"]) == len(selection.FAMILIES)
     assert frozen["teste"]["janelas_esperadas"] == 12
     csv_path = tmp_path / frozen["benchmark_cpu"]["csv"]
     assert file_sha256(csv_path) == frozen["benchmark_cpu"]["csv_sha256"]

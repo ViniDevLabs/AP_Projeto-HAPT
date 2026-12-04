@@ -17,7 +17,10 @@ from filelock import FileLock
 from har.audit import BASIC_ACTIVITIES
 from har.data import HaptError
 
-MODEL_NAMES = {"rf": "Random Forest", "cnn1d": "CNN 1D", "lstm": "LSTM", "gru": "GRU", "transformer": "Transformer"}
+MODEL_NAMES = {
+    "rf": "Random Forest", "cnn1d": "CNN 1D", "lstm": "LSTM", "bilstm": "BiLSTM", "gru": "GRU",
+    "transformer": "Transformer",
+}
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,13 @@ def _comparison(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+NUMBER_WORDS = {2: "dois", 3: "três", 4: "quatro", 5: "cinco", 6: "seis", 7: "sete", 8: "oito"}
+
+
+def _join(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} e {names[-1]}"
+
+
 def _error_description(name: str, analysis: dict) -> str:
     if not analysis["pares"]:
         return f"{name} acertou todas as janelas elegíveis do teste."
@@ -154,11 +164,31 @@ def _render(
             "[Recorte da troca reconhecida](figuras/troca-bem-acompanhada.png)\n\n"
         )
 
+    families = [row["modelo"] for row in test["resultados"]]
+    compared = _join([MODEL_NAMES[family] for family in families])
+    count = NUMBER_WORDS.get(len(families), str(len(families)))
+    recurrent = [MODEL_NAMES[family] for family in ("lstm", "bilstm", "gru") if family in families]
+    sequential = (
+        f" {_join(recurrent)} percorre{'m' if len(recurrent) > 1 else ''} a sequência e classifica"
+        f"{'m' if len(recurrent) > 1 else ''} a partir do estado final da recorrência."
+        if recurrent else ""
+    )
+    bidirectional = (
+        " O BiLSTM percorre a janela nos dois sentidos e junta o estado final de cada direção. A decisão continua"
+        " emitida no fim da janela, então a direção reversa usa apenas amostras já recebidas."
+        if "bilstm" in families else ""
+    )
+    late_addition = (
+        "\n\nO BiLSTM foi incluído depois da primeira avaliação do teste dos outros modelos, com o mesmo protocolo,"
+        " a mesma semente e a mesma regra de seleção. Os demais candidatos foram reaproveitados sem novo treino."
+        if "bilstm" in families else ""
+    )
+
     demo_session = replay["sessao_demonstracao"]
     latency = f"{_decimal(replay['mediana_atraso_segundos'], 2)} s" if replay["mediana_atraso_segundos"] is not None else "indisponível"
     return f"""# Reconhecimento de atividades humanas no HAPT
 
-O projeto comparou Random Forest, CNN 1D, LSTM, GRU e Transformer para classificar seis atividades em gravações de acelerômetro e giroscópio. O maior F1 macro no teste oficial foi **{_decimal(best['f1_macro_teste'])}**, com **{best_name}**, que também obteve MCC de **{_decimal(best['mcc_teste'])}**. {goal}
+O projeto comparou {compared} para classificar seis atividades em gravações de acelerômetro e giroscópio. O maior F1 macro no teste oficial foi **{_decimal(best['f1_macro_teste'])}**, com **{best_name}**, que também obteve MCC de **{_decimal(best['mcc_teste'])}**. {goal}
 
 {environment}## Dados e protocolo
 
@@ -170,13 +200,13 @@ O HAPT v{protocol['dados']['versao']} contém {protocol['contagens']['experiment
 | Validação | {len(parts['validacao'])} | {_count(validation_windows)} | Parada antecipada e seleção |
 | Teste oficial | {len(parts['teste'])} | {_count(test['janelas'])} | Comparação dos candidatos congelados |
 
-As partições são disjuntas por participante. Essa divisão impede que janelas sobrepostas do mesmo sinal sejam compartilhadas entre treino e avaliação. O teste usa os mesmos IDs e rótulos para os cinco modelos.
+As partições são disjuntas por participante. Essa divisão impede que janelas sobrepostas do mesmo sinal sejam compartilhadas entre treino e avaliação. O teste usa os mesmos IDs e rótulos para os {count} modelos.
 
 ## Modelos e métricas
 
-O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU percorrem a sequência e classificam a partir do estado final da recorrência. O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
+O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais.{sequential}{bidirectional} O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
 
-As redes usam normalização ajustada no treino, Adam e parada antecipada por F1 macro de validação. F1 macro dá o mesmo peso ao F1 das seis classes. O MCC multiclasse resume a concordância dos rótulos pela matriz de confusão. O modelo da demonstração foi escolhido na validação antes de abrir o teste.
+As redes usam normalização ajustada no treino, Adam e parada antecipada por F1 macro de validação. F1 macro dá o mesmo peso ao F1 das seis classes. O MCC multiclasse resume a concordância dos rótulos pela matriz de confusão. O modelo da demonstração foi escolhido na validação antes de abrir o teste.{late_addition}
 
 ## Resultados no teste oficial
 

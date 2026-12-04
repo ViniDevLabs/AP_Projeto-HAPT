@@ -18,6 +18,7 @@ from har.evaluate import (
     write_table,
 )
 from har.inference import cpu_inference, load_predictor, predict_batches
+from har.report import MODEL_NAMES
 from har.selection import load_frozen_test
 from har.train import publish_run
 from har.windows import ACTIVITY_IDS, eligible_examples
@@ -31,7 +32,7 @@ def _plot_confusion(path: Path, metrics: dict, name: str) -> None:
 
     figure = Figure(figsize=(11.8, 5.2), layout="constrained")
     FigureCanvasAgg(figure)
-    figure.suptitle(f"Matriz de confusão · {name.upper()} · Teste oficial do HAPT")
+    figure.suptitle(f"Matriz de confusão · {MODEL_NAMES.get(name, name)} · Teste oficial do HAPT")
     labels = ("Caminhando", "Subindo\nescadas", "Descendo\nescadas", "Sentado", "Em pé", "Deitado")
     for axis, values, absolute in zip(
         figure.subplots(1, 2),

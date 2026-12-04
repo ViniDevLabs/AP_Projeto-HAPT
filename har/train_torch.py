@@ -23,6 +23,7 @@ from har.evaluate import (
     write_predictions,
 )
 from har.models import build_network
+from har.report import MODEL_NAMES
 from har.train import DEVELOPMENT_SPLITS, development_file_hashes, publish_run
 from har.windows import (
     ACTIVITY_IDS,
@@ -156,8 +157,7 @@ def _save_history(directory: Path, history: list[dict], best_epoch: int, model_n
     figure = Figure(figsize=(10, 3.7), layout="constrained")
     FigureCanvasAgg(figure)
     loss, scores = figure.subplots(1, 2, sharex=True)
-    title = "CNN 1D" if model_name == "cnn1d" else model_name.upper()
-    figure.suptitle(f"{title} · HAPT · Treino e validação")
+    figure.suptitle(f"{MODEL_NAMES.get(model_name, model_name)} · HAPT · Treino e validação")
     loss.plot(epochs, [row["perda_treino"] for row in history], label="Treino")
     loss.plot(epochs, [row["perda_validacao"] for row in history], label="Validação")
     loss.set_ylabel("Entropia cruzada média")
@@ -206,7 +206,7 @@ def train_network(
     shuffle_generator = torch.Generator().manual_seed(seed)
     shuffled = WindowLoader(train, shuffle=True, generator=shuffle_generator, **loader_options)
     validation = WindowLoader(val, shuffle=False, **loader_options)
-    architecture_key = "recorrentes" if model_name in ("lstm", "gru") else model_name
+    architecture_key = "recorrentes" if model_name in ("lstm", "bilstm", "gru") else model_name
     architecture = protocol["redes"].get(architecture_key, {})
     model = build_network(model_name, train.windows.shape[1], architecture).to(device)
     criterion = nn.CrossEntropyLoss()

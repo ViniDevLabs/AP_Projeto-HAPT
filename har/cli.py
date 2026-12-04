@@ -23,7 +23,7 @@ def main(argv: list[str] | None = None) -> int:
     prepare = commands.add_parser("preparar", help="Gera as janelas e os parâmetros de normalização")
     prepare.add_argument("--saida", type=Path, default=REPO_ROOT / "outputs", help="Diretório de saídas")
     train = commands.add_parser("treinar", help="Treina o modelo e avalia a validação")
-    train.add_argument("--modelo", choices=("rf", "cnn1d", "lstm", "gru", "transformer"), default="rf")
+    train.add_argument("--modelo", choices=("rf", "cnn1d", "lstm", "bilstm", "gru", "transformer"), default="rf")
     train.add_argument("--variante", choices=("base",), default="base")
     train.add_argument("--semente", type=int, default=42)
     train.add_argument("--dispositivo", choices=("cpu", "cuda"), help="CPU para RF, CUDA por padrão para as redes")

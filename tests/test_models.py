@@ -17,6 +17,7 @@ from har.windows import ACTIVITY_IDS, PreparedSplit, WindowRow
 @pytest.mark.parametrize(("name", "architecture", "parameters"), [
     ("cnn1d", {}, 12070),
     ("lstm", {"largura_oculta": 64}, 18822),
+    ("bilstm", {"largura_oculta": 64}, 37638),
     ("gru", {"largura_oculta": 64}, 14214),
     ("transformer", {"d_model": 32, "cabecas": 4, "dim_feedforward": 64}, 8966),
 ])
@@ -30,6 +31,19 @@ def test_rede_produz_seis_logits_e_gradientes(name, architecture, parameters, ba
     torch.nn.functional.cross_entropy(logits, torch.arange(batch_size)).backward()
     assert all(parameter.grad is not None and torch.isfinite(parameter.grad).all() for parameter in model.parameters())
     assert sum(parameter.numel() for parameter in model.parameters()) == parameters
+
+
+def test_bilstm_classifica_com_os_estados_finais_das_duas_direcoes():
+    torch.manual_seed(0)
+    model = build_network("bilstm", 128, {"largura_oculta": 64}).eval()
+    head = model.classifier[1]
+    assert model.recurrent.bidirectional
+    assert head.in_features == 128
+    windows = torch.randn(3, 128, 6)
+    outputs, (hidden, _) = model.recurrent(windows)
+    torch.testing.assert_close(hidden[-2], outputs[:, -1, :64])
+    torch.testing.assert_close(hidden[-1], outputs[:, 0, 64:])
+    torch.testing.assert_close(model(windows), head(torch.cat((hidden[-2], hidden[-1]), dim=1)))
 
 
 def test_transformer_registra_a_posicao_senoidal_como_buffer():
