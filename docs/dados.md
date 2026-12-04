@@ -14,6 +14,19 @@ uv run --locked --extra "$perfil_torch" python -m har.cli --data-root '/caminho/
 
 Use a mesma pasta com `obter-dados`, `preparar` e `reproduzir` quando estiver trabalhando a partir dessa cópia. O cache em `data/` fica local e pode ser refeito a partir da origem do protocolo.
 
+## Por que HAPT e não HAR
+
+O HAPT é a versão atualizada da base HAR da UCI (ID 240). As duas têm as mesmas 30 pessoas, o mesmo Samsung Galaxy S II na cintura, as mesmas seis atividades e a mesma taxa de 50 Hz. A diferença está no que cada uma distribui:
+
+| O que o projeto usa                                                      | HAR                                   | HAPT                                 |
+| ------------------------------------------------------------------------ | ------------------------------------- | ------------------------------------ |
+| Sinal contínuo de cada sessão, para a reprodução e a linha do tempo      | Não. Só janelas de 128 amostras       | Sim, em `RawData/`                   |
+| Posição de cada janela na gravação                                       | Não. Cada janela traz só a pessoa     | Sim, pelo experimento e pela amostra |
+| Transições posturais anotadas, usadas nas trocas e no atraso             | Não                                   | Sim, classes 7 a 12                  |
+| Sinal bruto com gravidade, sem filtros, e regra de elegibilidade própria | Sinais já filtrados e janelas prontas | Sim                                  |
+
+Com a HAR daria para comparar a classificação por janela. A reprodução das sessões, as durações, o atraso nas trocas e as trocas indevidas dependem das gravações contínuas e das anotações com início e fim, que só o HAPT tem. [HAR na UCI](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
+
 ## Verificações da auditoria
 
 Os arquivos de sensores são pareados pelo número do experimento e pela pessoa. Cada par contém três eixos de acelerômetro e três de giroscópio, com o mesmo número de instantes. A auditoria valida valores finitos, vínculo e limites dos intervalos anotados e a separação por pessoa. As anotações são lidas assumindo origem 1 e fim inclusivo, a convenção registrada no protocolo.

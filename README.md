@@ -1,6 +1,6 @@
 # Reconhecimento de atividades humanas no HAPT
 
-O projeto compara Random Forest, CNN 1D, LSTM, GRU e Transformer para identificar seis atividades a partir de acelerômetro e giroscópio. A divisão por participante separa treino, validação e teste oficial. A demonstração reproduz gravações do HAPT e permite comparar anotações, previsões e sinais ao longo da sessão.
+O projeto compara Random Forest, CNN 1D, LSTM, LSTM bidirecional (BiLSTM), GRU e Transformer para identificar seis atividades a partir de acelerômetro e giroscópio. A divisão por participante separa treino, validação e teste oficial. A demonstração reproduz gravações do HAPT e permite comparar anotações, previsões e sinais ao longo da sessão.
 
 [Visão geral para começar](docs/visao-geral.md) · [Resultados de referência](docs/resultados.md) · [Guia de dados](docs/dados.md)
 
@@ -64,7 +64,7 @@ O preparo salva médias e escalas calculadas nas janelas elegíveis de treino. V
 (
   set -e
   uv run --locked --extra "$perfil_torch" python -m har.cli treinar --modelo rf --semente 42
-  for modelo in cnn1d lstm gru transformer; do
+  for modelo in cnn1d lstm bilstm gru transformer; do
     uv run --locked --extra "$perfil_torch" python -m har.cli treinar \
       --modelo "$modelo" --semente 42 --dispositivo "$perfil_torch"
   done
@@ -73,7 +73,7 @@ O preparo salva médias e escalas calculadas nas janelas elegíveis de treino. V
 
 Treine o RF primeiro. As redes comparam suas previsões de validação com o RF da mesma semente e do mesmo preparo. O RF usa 200 árvores e 30 atributos por janela. No protocolo padrão, as redes treinam com Adam, lote 64, até 40 épocas e parada após sete épocas sem ganho de pelo menos 0,0001 no F1 macro. Cada rede guarda o melhor checkpoint aceito pela regra.
 
-Confira os cinco diretórios em `outputs/execucoes/`. Cada execução guarda configuração, artefato, predições e métricas de validação. As redes guardam também `historico.csv` e `curvas.png`.
+Confira os seis diretórios em `outputs/execucoes/`. Cada execução guarda configuração, artefato, predições e métricas de validação. As redes guardam também `historico.csv` e `curvas.png`.
 
 ### 4. Congelar a seleção pela validação
 
@@ -81,7 +81,7 @@ Confira os cinco diretórios em `outputs/execucoes/`. Cada execução guarda con
 uv run --locked --extra "$perfil_torch" python -m har.cli congelar
 ```
 
-O comando lê as cinco execuções `*_base_seed42` e grava `outputs/selecao.json` e `outputs/validacao_latencia_cpu.csv`. A escolha usa F1 macro arredondado a três casas, seguido de MCC em precisão integral, menor p95 em CPU e ordem do identificador. O arquivo registra um candidato por família, o modelo da demonstração e os hashes dos dados e artefatos.
+O comando lê as seis execuções `*_base_seed42` e grava `outputs/selecao.json` e `outputs/validacao_latencia_cpu.csv`. A escolha usa F1 macro arredondado a três casas, seguido de MCC em precisão integral, menor p95 em CPU e ordem do identificador. O arquivo registra um candidato por família, o modelo da demonstração e os hashes dos dados e artefatos.
 
 ### 5. Avaliar o teste oficial e reproduzir as sessões
 

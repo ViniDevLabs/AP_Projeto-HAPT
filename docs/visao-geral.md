@@ -1,6 +1,6 @@
 # Do movimento à previsão de atividade
 
-É possível distinguir uma pessoa caminhando de outra subindo escadas usando o movimento de um telefone preso à cintura? Neste projeto, cinco modelos recebem trechos das mesmas gravações e tentam identificar seis classes (caminhando, subindo escadas, descendo escadas, sentado, em pé e deitado). O experimento mede o acerto em pessoas que os modelos nunca viram durante o treino. A demonstração reproduz as gravações offline.
+É possível distinguir uma pessoa caminhando de outra subindo escadas usando o movimento de um telefone preso à cintura? Neste projeto, seis modelos recebem trechos das mesmas gravações e tentam identificar seis classes (caminhando, subindo escadas, descendo escadas, sentado, em pé e deitado). O experimento mede o acerto em pessoas que os modelos nunca viram durante o treino. A demonstração reproduz as gravações offline.
 
 ## O que existe em uma gravação
 
@@ -20,19 +20,20 @@ Todas as gravações de uma pessoa ficam na mesma partição. Assim, duas janela
 | Validação     |       4 |                1.365 | Acompanhar as redes durante o treino e escolher modelos             |
 | Teste oficial |       9 |                2.877 | Avaliar o desempenho final em novos participantes                   |
 
-Cada janela ganha um identificador com sessão, pessoa e amostra inicial. Isso permite comparar as previsões dos cinco modelos para exatamente o mesmo trecho e localizar um erro na gravação. [Janelamento e normalização](../har/windows.py)
+Cada janela ganha um identificador com sessão, pessoa e amostra inicial. Isso permite comparar as previsões dos seis modelos para exatamente o mesmo trecho e localizar um erro na gravação. [Janelamento e normalização](../har/windows.py)
 
-## Cinco maneiras de ler a mesma janela
+## Seis maneiras de ler a mesma janela
 
 | Modelo        | O que acontece com os 128 instantes                                                                                                                                                                                                                             |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Random Forest | Resume cada canal em média, desvio-padrão, mínimo, máximo e RMS, uma medida da magnitude do sinal. As 200 árvores usam esses 30 atributos para classificar a janela. A ordem dos instantes se perde nesse resumo.                                               |
 | CNN 1D        | Aplica filtros que deslizam no tempo e combinam os seis canais. Uma primeira camada aprende 32 filtros de comprimento 7. Após reduzir a resolução temporal, outra aprende 64 filtros de comprimento 5. A média das respostas no tempo alimenta o classificador. |
 | LSTM          | Lê um instante de cada vez. Portas aprendidas controlam que informação entra na memória e o que ela conserva. A saída oculta do último instante, com 64 valores, resume a janela.                                                                               |
+| BiLSTM        | Usa duas LSTM com 64 unidades, uma em cada sentido da janela, e junta o estado final das duas, com 128 valores. A direção reversa só usa amostras da janela já recebida.                                                                                        |
 | GRU           | Também percorre a janela em ordem e entrega 64 valores ao final. Usa portas de atualização e reinicialização para combinar o estado anterior com a leitura atual. Essa célula usa menos parâmetros que a LSTM do projeto.                                       |
 | Transformer   | Converte cada leitura em 32 valores e acrescenta uma indicação da posição no tempo. Quatro cabeças de atenção relacionam os instantes dentro da janela. A média das representações alimenta o classificador.                                                    |
 
-O Random Forest fornece a referência estatística. As quatro redes recebem os sinais padronizados com as médias e os desvios do treino. Cada rede produz seis escores e a classe com o maior escore vira a previsão. [Atributos da floresta](../har/features.py) · [Arquiteturas das redes](../har/models.py)
+O Random Forest fornece a referência estatística. As cinco redes recebem os sinais padronizados com as médias e os desvios do treino. Cada rede produz seis escores e a classe com o maior escore vira a previsão. [Atributos da floresta](../har/features.py) · [Arquiteturas das redes](../har/models.py)
 
 ## Como os modelos são escolhidos
 
@@ -44,7 +45,7 @@ O comando `congelar` registra um candidato por família e escolhe o da demonstra
 
 ## Como ler o resultado e a demonstração
 
-Na execução de referência em Python 3.14.10, o **Transformer** liderou a validação com F1 macro de **0,9477** e foi escolhido para a demonstração. Depois de congelar a seleção, os cinco modelos classificaram as 2.877 janelas elegíveis do teste. A **CNN 1D** obteve **0,9096 de F1 macro** e **0,8911 de MCC**, atingindo a meta de 0,90 em F1 macro. O Random Forest alcançou 0,8785 de F1 macro. A mudança de ordem mostra por que o projeto reserva participantes para a avaliação final. Esses números descrevem uma configuração por família, uma semente e as condições de coleta do HAPT. [Resultados por modelo](resultados.md)
+Na execução de referência em Python 3.14.10, o **Transformer** liderou a validação com F1 macro de **0,9477** e foi escolhido para a demonstração. Depois de congelar a seleção, os modelos classificaram as 2.877 janelas elegíveis do teste. A **CNN 1D** obteve **0,9096 de F1 macro** e **0,8911 de MCC**, atingindo a meta de 0,90 em F1 macro. O Random Forest alcançou 0,8785 de F1 macro. O **BiLSTM**, incluído depois dessa primeira avaliação com o mesmo protocolo, ficou com 0,8805 na validação e 0,8509 no teste, o menor F1 macro entre os seis. A mudança de ordem mostra por que o projeto reserva participantes para a avaliação final. Esses números descrevem uma configuração por família, uma semente e as condições de coleta do HAPT. [Resultados por modelo](resultados.md)
 
 Na reprodução, o Transformer percorre as **5.053 janelas das 19 sessões** de teste, inclusive nos trechos ambíguos. A decisão sai ao fim de cada janela e colore retrospectivamente os últimos 1,28 s. Isso permite somar durações sem contar duas vezes a sobreposição.
 

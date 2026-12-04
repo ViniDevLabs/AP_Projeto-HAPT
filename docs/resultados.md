@@ -1,6 +1,6 @@
 # Reconhecimento de atividades humanas no HAPT
 
-O projeto comparou Random Forest, CNN 1D, LSTM, GRU e Transformer para classificar seis atividades em gravações de acelerômetro e giroscópio. O maior F1 macro no teste oficial foi **0,9096**, com **CNN 1D**, que também obteve MCC de **0,8911**. O F1 macro atingiu a meta de 0,90 em CNN 1D.
+O projeto comparou Random Forest, CNN 1D, LSTM, BiLSTM, GRU e Transformer para classificar seis atividades em gravações de acelerômetro e giroscópio. O maior F1 macro no teste oficial foi **0,9096**, com **CNN 1D**, que também obteve MCC de **0,8911**. O F1 macro atingiu a meta de 0,90 em CNN 1D.
 
 Teste oficial e benchmark em CPU executados com **Python 3.14.10**.
 
@@ -14,23 +14,26 @@ O HAPT v2.1 contém 61 sessões de 30 voluntários gravadas com um Samsung Galax
 | Validação     |       4 |             1.365 | Parada antecipada e seleção                               |
 | Teste oficial |       9 |             2.877 | Comparação dos candidatos congelados                      |
 
-As partições são disjuntas por participante. Essa divisão impede que janelas sobrepostas do mesmo sinal sejam compartilhadas entre treino e avaliação. O teste usa os mesmos IDs e rótulos para os cinco modelos.
+As partições são disjuntas por participante. Essa divisão impede que janelas sobrepostas do mesmo sinal sejam compartilhadas entre treino e avaliação. O teste usa os mesmos IDs e rótulos para os seis modelos.
 
 ## Modelos e métricas
 
-O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM e GRU percorrem a sequência e classificam a partir do estado final da recorrência. O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
+O Random Forest classifica 30 estatísticas por janela, cinco por canal. A CNN 1D aprende filtros locais em duas convoluções temporais. LSTM, BiLSTM e GRU percorrem a sequência e classificam a partir do estado final da recorrência. O BiLSTM percorre a janela nos dois sentidos e junta o estado final de cada direção. A decisão continua emitida no fim da janela, então a direção reversa usa apenas amostras já recebidas. O Transformer projeta os seis canais, soma posições senoidais e usa autoatenção antes da classificação.
 
 As redes usam normalização ajustada no treino, Adam e parada antecipada por F1 macro de validação. F1 macro dá o mesmo peso ao F1 das seis classes. O MCC multiclasse resume a concordância dos rótulos pela matriz de confusão. O modelo da demonstração foi escolhido na validação antes de abrir o teste.
+
+O BiLSTM foi incluído depois da primeira avaliação do teste dos outros modelos, com o mesmo protocolo, a mesma semente e a mesma regra de seleção. Os demais candidatos foram reaproveitados sem novo treino.
 
 ## Resultados no teste oficial
 
 | Modelo        | F1 macro validação | F1 macro teste | MCC teste | Acurácia teste | Δ F1 vs. RF | Mediana CPU (ms) | p95 CPU (ms) |
 | ------------- | -----------------: | -------------: | --------: | -------------: | ----------: | ---------------: | -----------: |
-| Random Forest |             0,8788 |         0,8785 |    0,8573 |         88,08% |           — |            7,066 |        7,616 |
-| CNN 1D        |             0,9124 |         0,9096 |    0,8911 |         90,89% |     +0,0311 |            0,064 |        0,078 |
-| LSTM          |             0,9066 |         0,8710 |    0,8448 |         87,07% |     -0,0075 |            0,228 |        0,263 |
-| GRU           |             0,9275 |         0,8647 |    0,8385 |         86,51% |     -0,0138 |            0,957 |        1,093 |
-| Transformer   |             0,9477 |         0,8771 |    0,8531 |         87,73% |     -0,0014 |            0,198 |        0,228 |
+| Random Forest |             0,8788 |         0,8785 |    0,8573 |         88,08% |           — |            6,971 |        7,257 |
+| CNN 1D        |             0,9124 |         0,9096 |    0,8911 |         90,89% |     +0,0311 |            0,066 |        0,076 |
+| LSTM          |             0,9066 |         0,8710 |    0,8448 |         87,07% |     -0,0075 |            0,228 |        0,243 |
+| BiLSTM        |             0,8805 |         0,8509 |    0,8169 |         84,67% |     -0,0276 |            0,420 |        0,446 |
+| GRU           |             0,9275 |         0,8647 |    0,8385 |         86,51% |     -0,0138 |            0,962 |        0,986 |
+| Transformer   |             0,9477 |         0,8771 |    0,8531 |         87,73% |     -0,0014 |            0,198 |        0,222 |
 
 O Transformer foi escolhido para a demonstração com F1 macro de 0,9477 na validação. No teste, seu F1 macro foi 0,8771 e sua posição foi 3ª. A exportação inclui parâmetros treináveis ou número de árvores, tempo de treino e métricas em precisão integral. [Tabela de métricas, custo e tempos](tabela-modelos.csv)
 
